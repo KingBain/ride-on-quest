@@ -161,24 +161,46 @@
       vw = Math.min(vw, MAP_W); vh = vw / ar; if (vh > MAP_H) { vh = MAP_H; vw = vh * ar; }
       return { x: Math.max(0, Math.min(MAP_W - vw, cx - vw / 2)), y: Math.max(0, Math.min(MAP_H - vh, cy - vh / 2)), w: vw, h: vh };
     };
-    return function draw() {
-      const w = mm.clientWidth, h = mm.clientHeight; if (!w) return;
-      const p = here();
-      if (root.RQ.montreal) {
-        const {cols,rows}=root.RQ.mapData.island;
-        if (!view) view=portView;
-        const [x,y]=mapXY(p.lat,p.lon);
-        if (x<view.x+6 || y<view.y+6 || x>view.x+view.w-6 || y>view.y+view.h-6) {
-          view={...portView,x:Math.max(0,Math.min(cols-portView.w,x-portView.w/2)),
-            y:Math.max(0,Math.min(rows-portView.h,y-portView.h/2))};
-          bw=0;
+    let rotation = 0, scale = 0;
+    return function draw(ride) {
+      const w = mm.clientWidth, h = mm.clientHeight;
+      if (!w || !h) return;
+      const p = here(), follow = root.RQ.montreal && ride;
+      if (follow) {
+        // Same four metres as view3d. Map columns/rows correspond to world X/Z.
+        const [x, y] = mapXY(p.lat, p.lon);
+        const ahead = root.RQ.ride.ahead(ride, 4);
+        const [ax, ay] = mapXY(ahead.lat, ahead.lon);
+        if (Math.hypot(ax - x, ay - y) > 1e-7) rotation = -Math.atan2(ax - x, y - ay);
+
+        // Cache a square large enough for every rotation and some travel.
+        const sc = Math.min(w / portView.w, h / portView.h);
+        const radius = Math.hypot(w / 2, h * 0.64) / sc;
+        if (!view || sc !== scale || Math.abs(x - view.x - view.w / 2) + radius > view.w / 2 ||
+            Math.abs(y - view.y - view.h / 2) + radius > view.h / 2) {
+          const size = Math.ceil(2 * (radius + 24) * sc), span = size / sc;
+          view = { x: x - span / 2, y: y - span / 2, w: span, h: span };
+          scale = sc;
+          drawMap(base, net, { w: size, h: size, lineW: Math.max(1.5, w / 120), view, bold: true });
         }
-      } else if (opts.crop && (!view || bw !== w)) view = cropView(w, h);
-      if (bw !== w && drawMap(base, net, { w, h, lineW: Math.max(1.5, w / 120), view, bold: true })) bw = w;   // 地図と線は大きさが変わったときだけ描き直す
-      if (mm.width !== w) { mm.width = w; mm.height = h; }
-      const c = mm.getContext('2d'), sc = view ? Math.min(w / view.w, h / view.h) : Math.min(w / MAP_W, h / MAP_H), vx = view ? view.x : 0, vy = view ? view.y : 0;
+      } else {
+        if (opts.crop && (!view || bw !== w)) view = cropView(w, h);
+        if (bw !== w && drawMap(base, net, { w, h, lineW: Math.max(1.5, w / 120), view, bold: true })) bw = w;
+      }
+      if (mm.width !== w || mm.height !== h) { mm.width = w; mm.height = h; }
+      const c = mm.getContext('2d'), sc = view ? Math.min(base.width / view.w, base.height / view.h) : Math.min(w / MAP_W, h / MAP_H), vx = view ? view.x : 0, vy = view ? view.y : 0;
       const at = (lat, lon) => { const [x, y] = mapXY(lat, lon); return [(x - vx) * sc, (y - vy) * sc]; };
-      c.clearRect(0, 0, w, h); c.drawImage(base, 0, 0);
+      c.clearRect(0, 0, w, h);
+      c.save();
+      if (follow) {
+        const [cx, cy] = at(p.lat, p.lon);
+        c.fillStyle = '#226481';
+        c.fillRect(0, 0, w, h);
+        c.translate(w / 2, h * 0.64);
+        c.rotate(rotation);
+        c.translate(-cx, -cy);
+      }
+      c.drawImage(base, 0, 0);
       if (p.route && p.route.length > 1) {
         c.strokeStyle = '#6fe0ff'; c.lineWidth = Math.max(2, w / 90); c.lineJoin = 'round'; c.shadowColor = '#000'; c.shadowBlur = 3; c.beginPath();
         p.route.forEach((q, i) => { const [x, y] = at(q[0], q[1]); i ? c.lineTo(x, y) : c.moveTo(x, y); });
@@ -197,6 +219,7 @@
       const [x, y] = at(p.lat, p.lon);
       c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2;
       c.beginPath(); c.arc(x, y, Math.max(4, w / 40), 0, Math.PI * 2); c.fill(); c.stroke();
+      c.restore();
     };
   }
 
