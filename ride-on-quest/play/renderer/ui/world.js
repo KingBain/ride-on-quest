@@ -8,7 +8,7 @@
 (function (root) {
   const RD = root.RQ.ride, TR = root.RQ.trainer, S = TR.state, U = root.RQ.ui;
 
-  function create(screen, { net, start, heroId, dots = 0, force = null, quiet = false, ghosts = [], encounters = null, pace = null, plan = null, current = null }) {
+  function create(screen, { net, start, heroId, dots = 0, force = null, quiet = false, ghosts = [], encounters = null, pace = null, plan = null, current = null, cyclist = null }) {
     let ghostsNow = ghosts;   // 一緒に走るゴースト（コースを替えたら外す：前のコースの記録なので）
     screen.innerHTML = `
       <div class="world3d"></div>
@@ -28,7 +28,7 @@
     }
     root.__rq.worldRide = ride;   // テスト用
     let v3 = null;
-    try { v3 = current?.v3 || root.RQ.view3d.create(q('.world3d'), { net, heroId, dots }); }
+    try { v3 = current?.v3 || root.RQ.view3d.create(q('.world3d'), { net, heroId, cyclist, dots }); }
     catch (e) { console.warn('3D を作れなかった', e); }
     root.__rq.worldV3 = v3;   // テスト用
     RD.setTunnels(ride, net);   // トンネルの中では矢印を出さない（view3d が net.placed を置いたあと）

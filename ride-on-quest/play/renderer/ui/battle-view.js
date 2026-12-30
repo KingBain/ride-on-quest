@@ -58,14 +58,17 @@
     })();
     const line = q('.say'), foesBox = q('.foes'), arena = q('.arena'), heroBox = q('.hero-side'), heroImg = q('.hero-side img');
     // 主人公のポーズ：ready（構え）・step（踏み込み）・swing（振り抜き）・hurt（よろけ）。戦闘ポーズの絵が無ければ、右向きの立ち（0）と歩き（1）
-    const heroArt = root.RQ.heroArt && root.RQ.heroArt[setup.heroId], hasBattle = !!(heroArt && heroArt.battle);
+    const rider = root.RQ.cyclists.rider(opts.cyclist);
+    const artId = rider?.sprite || setup.heroId;
+    if (rider) heroImg.alt = rider.name;
+    const heroArt = root.RQ.heroArt && root.RQ.heroArt[setup.heroId], hasBattle = !!rider || !!(heroArt && heroArt.battle);
     const POSE = hasBattle ? { ready: ['battle', 0], step: ['battle', 1], swing: ['battle', 2], hurt: ['battle', 3] } : { ready: ['side', 0], step: ['side', 1], swing: ['side', 1], hurt: ['side', 0] };
     // 守り（敵の攻撃を弾き返す）：防御のコマ（heroArt の guard。2026-10-25 窓口：あとで Gemini で描く）があればそれ、無ければ構え
-    POSE.guard = heroArt && heroArt.guard ? ['guard', 0] : POSE.ready;
+    POSE.guard = rider || heroArt?.guard ? ['guard', 0] : POSE.ready;
     let heroPose = '';
-    const setHero = k => { if (k !== heroPose) { heroPose = k; U.setSprite(heroImg, setup.heroId, POSE[k][0], POSE[k][1], HERO_UNIT); } };
+    const setHero = k => { if (k !== heroPose) { heroPose = k; U.setSprite(heroImg, artId, POSE[k][0], POSE[k][1], HERO_UNIT); } };
     setHero('ready');
-    Object.values(POSE).forEach(([v, f]) => { const u = RQ.sprites.get(setup.heroId, v, f).url; if (u) new Image().src = u; });   // ほかのコマの絵も先に読んでおく（初めて出すコマで、絵が届くまで前のコマのまま見えて、射る・突きのコマが抜けた。2026-10-27）
+    Object.values(POSE).forEach(([v, f]) => { const u = RQ.sprites.get(artId, v, f).url; if (u) new Image().src = u; });   // ほかのコマの絵も先に読んでおく（初めて出すコマで、絵が届くまで前のコマのまま見えて、射る・突きのコマが抜けた。2026-10-27）
     const skill = D.SKILLS[setup.heroId] || D.SKILLS.warrior;
     let busyUntil = 0;   // 必殺技・反撃を見せている間は、通常攻撃を出さない（ms）
     let foeEls = [];   // 今のウェーブの敵（b.foes の番号 → 要素）
@@ -525,7 +528,7 @@
             fxEnd = Date.now() + wait + moveMs(e.crit) + (gold3 ? 1200 : 0) + 300;   // 技が終わって、ダメージの数字を見てから 3・2・1
             chargeUp(e.crit, wait);
             if (gold3) goldGlow(wait);
-            say(gold3 ? t('bt.gold3') : t('bt.charge', { hero: D.HEROES[setup.heroId] ? D.HEROES[setup.heroId].n : '' }), e.crit ? 'crit' : 'skill');
+            say(gold3 ? t('bt.gold3') : t('bt.charge', { hero: rider?.name || D.HEROES[setup.heroId]?.n || '' }), e.crit ? 'crit' : 'skill');
             later(() => {
               shout(t('bt.shout', { skill: nm }), e.crit);
               say(e.crit ? t('bt.crit', { dmg: e.dmg }) : t('bt.dmg', { dmg: e.dmg }), e.crit ? 'crit' : 'skill');   // 技の名前は主人公の上に大きく出すので、窓の行は短く（2026-10-22 ユーザー指摘：行が切れていた）

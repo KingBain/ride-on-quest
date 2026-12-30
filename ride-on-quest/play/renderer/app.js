@@ -1296,6 +1296,7 @@ function boot() {
     if (s.type === 'field') view = RQ.views.field(layer, run, { onEnd: () => nextSegment(), world });
     else {
       view = RQ.views.battle(layer, C.battleSetup(run), {
+        cyclist: run.cyclist,
         onEnd: r => { C.finishBattle(run, r); nextSegment(); if (city) snapshot(); },
       });
     }
@@ -1326,7 +1327,7 @@ function boot() {
     if (run && run.trial) return closeTrial();
     if (!run || run.closed || !outing) return; run.closed = true;
     const prog = C.progressOf(run); saveHeroProg(run.heroId, prog);   // 旅が終わった時点で保存（あとで閉じても走ったぶんは残る）
-    outing.parts.push({ kind: 'quest', heroId: run.heroId, minutes: Math.round(run.total / 60), cleared: !!run.done, score: C.score(run), stars: run.stats.stars, wins: run.stats.wins, fled: run.stats.fled, skipped: run.stats.skipped || 0,
+    outing.parts.push({ kind: 'quest', heroId: run.heroId, cyclist: run.cyclist, minutes: Math.round(run.total / 60), cleared: !!run.done, score: C.score(run), stars: run.stats.stars, wins: run.stats.wins, fled: run.stats.fled, skipped: run.stats.skipped || 0,
       battleSec: run.stats.battleSec, battles: run.stats.battles, prog, ups: run.levelUps, facts: questFacts(run.stats, run.levelUps, !!run.done, run.heroId), ...span(run.mark) });
   }
   function closeRide() { if (!rideS || rideS.closed || !outing) return; rideS.closed = true; outing.parts.push({ kind: 'ride', course: rideS.course, side: rideS.side, minutes: rideS.minutes, ...span(rideS.mark) }); }
@@ -1368,7 +1369,9 @@ function boot() {
       const recent = outing.parts.flatMap(p => p.facts?.monsters || []);
       encounter = city.hunt([...won, ...recent], net.roads[start.road]);
     }
+    const cyclist = city ? RQ.cyclists.rider(run?.cyclist ?? settings.cyclist) : null;
     run = C.createRun({ heroId, minutes, encounter, prog: heroProg(heroId), talkLog, cont: true, areaNow: areaNow(start) });
+    if (cyclist) run.cyclist = cyclist.id;
     run.mark = mark();
   }
   function startQuestHere(heroId, minutes, start, current = null) {
@@ -1395,15 +1398,16 @@ function boot() {
   function showOutingReport(cleared) {
     const P = outing.parts, quests = P.filter(p => p.kind === 'quest'), lastQ = quests[quests.length - 1], trialP = P.find(p => p.kind === 'trial');
     let qi = 0;
-    const label = p => p.kind === 'quest' ? t('out.quest', { hero: D.HEROES[p.heroId].n }) : p.kind === 'trial' ? t('out.trial') : p.kind === 'ride' ? t('out.ride') : t('out.free');
+    const riderName = p => RQ.cyclists.rider(p.cyclist)?.name || D.HEROES[p.heroId].n;
+    const label = p => p.kind === 'quest' ? t('out.quest', { hero: riderName(p) }) : p.kind === 'trial' ? t('out.trial') : p.kind === 'ride' ? t('out.ride') : t('out.free');
     const rows = P.flatMap(p => p.kind === 'trial' ? [[t('out.trial'), p.ftp ? t('out.trialRow', { ftp: p.ftp, best1: p.best1, n: p.level }) : t('trialRep.noFtp')], ...p.battle] : [p.kind === 'quest'
-      ? [t('out.questN', { n: ++qi, hero: D.HEROES[p.heroId].n }), t('out.questRow', { m: p.minutes, part: p.cleared ? '' : t('out.part'), score: p.score, stars: p.stars, wins: p.wins, fled: p.fled, lv: p.prog.level, boss: toBoss(p.prog) }) + (p.skipped ? t('out.skipped', { n: p.skipped }) : '')]
+      ? [t('out.questN', { n: ++qi, hero: riderName(p) }), t('out.questRow', { m: p.minutes, part: p.cleared ? '' : t('out.part'), score: p.score, stars: p.stars, wins: p.wins, fled: p.fled, lv: p.prog.level, boss: toBoss(p.prog) }) + (p.skipped ? t('out.skipped', { n: p.skipped }) : '')]
       : p.kind === 'ride' ? [t('out.ride'), `${p.course.name} ${U.mmss(p.sec)}・${RQ.units.dist(p.km, 2)}`]
       : [t('out.freeDone'), `${p.mode === 'erg' ? 'ERG' : t('more.grade')} ${U.mmss(p.sec)}・${RQ.units.dist(p.km, 2)}`]]);
     const upText = quests.map(p => {
       if (!p.ups.length) return '';
       const items = p.ups.flatMap(u => u.items), last = p.ups[p.ups.length - 1].to;
-      return (p.ups.some(u => u.legend) ? t('up.legend') : '') + t('up.level', { hero: D.HEROES[p.heroId].n, lv: last, phase: D.PHASES[last - 1] }) + (items.length ? t('up.items', { items: items.map(it => it.n).join(t('ui.and')) }) : '');
+      return (p.ups.some(u => u.legend) ? t('up.legend') : '') + t('up.level', { hero: riderName(p), lv: last, phase: D.PHASES[last - 1] }) + (items.length ? t('up.items', { items: items.map(it => it.n).join(t('ui.and')) }) : '');
     }).join('');
     const min = rec ? Math.round(rec.samples.length / 60) : 0, names = P.map(label).join('・');
     showReport({
@@ -1413,7 +1417,7 @@ function boot() {
         trial: trialP && trialP.ftp ? { ftp: trialP.ftp, prev: trialP.prevFtp } : null },
       title: t('out.title', { names }),
       sub: () => t('out.sub', { date: dateStr(), island: D.WORLD.island, m: min, diff: t('diff.' + U.difficulty()) }),
-      king: tr => (trialP && trialP.ftp ? t('out.kingTrial', { ftp: trialP.ftp }) : '') + (lastQ ? t('out.kingHero', { hero: D.HEROES[lastQ.heroId].n }) : t('out.kingIsland', { island: D.WORLD.island })) + t('out.kingTss', { tss: tr.tss }) + upText,
+      king: tr => (trialP && trialP.ftp ? t('out.kingTrial', { ftp: trialP.ftp }) : '') + (lastQ ? t('out.kingHero', { hero: riderName(lastQ) }) : t('out.kingIsland', { island: D.WORLD.island })) + t('out.kingTss', { tss: tr.tss }) + upText,
       game: rows,
       stravaText: tr => [`Ride on Quest: ${names}`, '', t('out.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: min }),
         ...rows.map(r => `${r[0]}: ${r[1]}`), `NP ${tr.np} W・IF ${tr.IF.toFixed(2)}・TSS ${tr.tss}・${tr.kj} kJ`].join('\n'),
@@ -1855,7 +1859,7 @@ function boot() {
       const start = snap.pos || RQ.roadnet.courseStart(net, course, side);
       photo = newPhoto('quest', `${course.name}-${D.HEROES[run.heroId].n}`);
       screen.innerHTML = '';
-      world = RQ.world.create(screen, { net, start, plan: snap.planned ? RQ.roadnet.coursePlan(net, course, side) : null, heroId: run.heroId, dots: dotsNow(), ghosts: [],
+      world = RQ.world.create(screen, { net, start, plan: snap.planned ? RQ.roadnet.coursePlan(net, course, side) : null, heroId: run.heroId, cyclist: run.cyclist, dots: dotsNow(), ghosts: [],
         encounters: city ? null : RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
       nextSegment();
     } catch (e) { console.error('控えから続きを走れなかった', e); resumeDone(); leaveRun(); rec = null; showSelect(); rescueFit(snap.rec); }   // FIT だけは書き出す（A1）

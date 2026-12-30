@@ -74,3 +74,5 @@ Zanaga et al. (2022), [ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/ze
 ## Montréal monsters
 
 The 36 original enemy illustrations in `ride-on-quest/play/assets/enemy/mtl/` were generated for this project with OpenAI image generation on 30 December 2026. Individual silhouettes were separated from a transparent sheet, scaled and packed as local WebP sprites.
+
+The 20 cyclist combat poses in `ride-on-quest/play/assets/hero/cyclists/` were generated for this project with OpenAI image generation on 30 December 2026 using the Montréal rider menu artwork as reference. The frames were extracted and scaled to transparent 144 × 144 WebP sprites.

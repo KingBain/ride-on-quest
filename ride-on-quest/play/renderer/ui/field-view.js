@@ -5,6 +5,7 @@
   const D = root.RQ.data, C = root.RQ.course, TK = root.RQ.talks, TR = root.RQ.trainer, S = TR.state, U = root.RQ.ui, t = root.RQ.i18n.t;
 
   function fieldView(screen, run, opts = {}) {
+    const rider = root.RQ.cyclists.rider(run.cyclist);
     const hero = D.HEROES[run.heroId], seg = C.seg(run);
     const W = opts.world;
     if (!W) U.setBg(null);   // 3D が作れないときの代わりの画面は黒地（主人公と会話が見やすい。2026-10-23：トリスケリオンの場面の絵と古い場所の名前をやめた）
@@ -22,7 +23,7 @@
     const layers = [...screen.querySelectorAll('.scene')];
     let front = 0, crank = 0, still = 0, placeT = 0, ended = false, shownEnd = null;
     const walker = q('.walker'), face = q('.talk-face'), heroFace = q('.talk-hero');
-    U.setSprite(heroFace, run.heroId, 'front', 0, 0.9);
+    U.setSprite(heroFace, rider?.sprite || run.heroId, 'front', 0, 0.9);
     const UNIT = 1.25;   // 絵の1ドットの高さ（画面の高さの %）
     if (!W) U.setSprite(walker.firstChild, run.heroId, 'side', 0, UNIT);
 
@@ -41,7 +42,7 @@
 
     function speaker(talk, who) {
       if (who === 'npc') return talk.char ? root.RQ.i18n.cap((TK.NPCS[talk.char] || D.ENEMIES[talk.char]).n) : talk.name ? root.RQ.i18n.cap(talk.name) : '';   // name：道端に立たない人（女王）
-      if (who === 'hero') return hero.n;
+      if (who === 'hero') return rider?.name || hero.n;
       return '';
     }
     // せりふは「＊「……」」の形で、1字ずつ出す。スマホの縦では 3 行までずつ、次の窓に送る（U.talkPages。窓の数は course.js が run.talkPages で聞く）
