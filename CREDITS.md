@@ -70,3 +70,9 @@ Original Ride on Quest geometry and animation. Exterior references consulted on 
 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
 
 Zanaga et al. (2022), [ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/zenodo.7254221), tile N45W075, retrieved 20 December 2026 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Clipped, reprojected and resampled to the Montréal grid. Selected grass, built and tree classes and combined them with Québec GRHQ and AQréseau+ derivatives credited above and authored quay, pier and paving edits. The [derived grid](ride-on-quest/play/montreal/old-port.lc) is available under the same licence.
+
+## Montréal monsters
+
+The 36 original enemy illustrations in `ride-on-quest/play/assets/enemy/mtl/` were generated for this project with OpenAI image generation on 30 December 2026. Individual silhouettes were separated from a transparent sheet, scaled and packed as local WebP sprites.
+
+The 20 cyclist combat poses in `ride-on-quest/play/assets/hero/cyclists/` were generated for this project with OpenAI image generation on 30 December 2026 using the Montréal rider menu artwork as reference. The frames were extracted and scaled to transparent 144 × 144 WebP sprites.

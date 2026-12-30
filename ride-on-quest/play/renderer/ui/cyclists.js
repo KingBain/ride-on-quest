@@ -226,5 +226,18 @@
     update(0,0,0);
     return {group,update};
   }
-  RQ.cyclists={names,create};
+  // Keep the RPG class for training and progression. The rider is visual only.
+  const poses = ['ready', 'step', 'swing', 'hurt'];
+  function rider(id) {
+    return Object.hasOwn(names, id) ? {id, name: names[id], sprite: 'cyclist-' + id} : null;
+  }
+  function sprite(key, view, frame) {
+    if (!key?.startsWith('cyclist-')) return null;
+    const who = rider(key.slice(8));
+    if (!who) return null;
+    const pose = view === 'guard' ? 'guard' : view === 'battle' ? poses[frame] : 'ready';
+    return { url: '../assets/hero/cyclists/' + who.id + '-' + (pose || 'ready') + '.webp',
+      w: 144, h: 144, scale: (view === 'front' ? 28 : 36) / 144 };
+  }
+  RQ.cyclists={names,create,rider,sprite};
 })(window.RQ);

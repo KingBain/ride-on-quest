@@ -67,3 +67,28 @@ for (const id of Object.keys(RQ.cyclists.names)) {
     assert.ok(Math.abs(shift()) < .0001);
   });
 }
+
+test('each rider has five distinct battle sprites and a matching portrait', () => {
+  const images = new Set();
+  for (const id of ['uni', 'single', 'cargo', 'office']) {
+    const rider = RQ.cyclists.rider(id);
+    for (const [frame, pose] of ['ready', 'step', 'swing', 'hurt', 'guard'].entries()) {
+      const art = RQ.cyclists.sprite(rider.sprite, pose === 'guard' ? 'guard' : 'battle', frame);
+      assert.equal(art.url, '../assets/hero/cyclists/' + id + '-' + pose + '.webp');
+      const file = fs.readFileSync(path.resolve(path.dirname(src), '..', art.url));
+      assert.equal(file.toString('ascii', 8, 12), 'WEBP');
+      images.add(file.toString('base64'));
+      if (!frame) assert.equal(RQ.cyclists.sprite(rider.sprite, 'front').url, art.url);
+    }
+  }
+  assert.equal(images.size, 20);
+  assert.equal(RQ.cyclists.sprite('warrior', 'battle', 1), null);
+  assert.equal(RQ.cyclists.rider('toString'), null);
+});
+
+test('quest checkpoints preserve rider selection independently of the RPG class', () => {
+  const resume = require('../ride-on-quest/play/renderer/game/resume.js');
+  const run = resume.unpackRun(resume.packRun({heroId: 'warrior', cyclist: 'cargo'}));
+  assert.equal(run.heroId, 'warrior');
+  assert.equal(RQ.cyclists.rider(run.cyclist).sprite, 'cyclist-cargo');
+});

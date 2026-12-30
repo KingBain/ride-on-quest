@@ -12,7 +12,7 @@
     return b;
   }
 
-  RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page}) {
+  RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page, badges}) {
     const fr = RQ.i18n.lang === 'fr';
     const {tour, net} = RQ.montreal;
     const {courses} = RQ.mapData;
@@ -39,6 +39,7 @@
       const actions = element('div', 'mt-actions');
       actions.append(button(fr ? `▶  Île de Montréal · ${coursesCount()} parcours` : '▶  Island network · ' + coursesCount() + ' routes', () => enter(true), 'gold'),
         button((fr ? 'Vieux-Port · 5,2 km' : 'Old Port · 5.2 km'), () => enter(false)));
+      actions.append(button(RQ.i18n.t('hunt.book'), badges, 'mt-book'));
       menu.append(logo, element('h1', '', 'MONTRÉAL'), actions);
     }
     function coursesCount() { return tour ? courses.length : 11; }

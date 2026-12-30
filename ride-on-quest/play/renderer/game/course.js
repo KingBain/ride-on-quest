@@ -72,7 +72,7 @@
       const set = run.day.sets[run.setNo % run.day.sets.length];
       const [wave] = fitSet(set, MIN_BATTLE).waves;
       run.encounter = encounter;
-      run.next = { kind: 'mob', waves: [{ ...wave, foes: [encounter.foe] }] };
+      run.next = { kind: encounter.kind || 'mob', waves: [{ ...wave, foes: [encounter.foe] }] };
       run.total = encounter.warm + B.lengthOf(run.next.waves) + encounter.recovery;
       run.minutes = run.total / 60;
       run.talkDefs.arrival = encounter.intro;

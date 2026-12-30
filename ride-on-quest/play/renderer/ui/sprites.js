@@ -282,6 +282,10 @@
   // ペースメーカー・旅人の 2D の顔を、3D の色違い〔game/herocolors.js〕とそろえる）。絵が無ければ元の色
   const VAR = root.RQ.heroVariants || {};
   function get(id, view = 'front', frame = 0, variant = 0) {
+    const rider = root.RQ.cyclists?.sprite(id, view, frame);
+    if (rider) return rider;
+    const monster = root.RQ.data?.ENEMIES?.[id];
+    if (monster?.sprite) return { url: monster.sprite, w: 116, h: 116, scale: (monster.kind === 'boss' ? 36 : 28) / 116 };
     if (variant && view === 'front' && HERO[id] && HERO[id].front && variant <= (VAR[id] || 0)) {
       const key = `${id}/front/v${variant}`;
       if (!cache.has(key)) { const f = HERO[id].front; cache.set(key, { canvas: null, url: `../assets/hero/${id}_front_0_v${variant}.png`, w: f.w, h: f.h, scale: HERO[id].rows / (f.body || f.h) }); }

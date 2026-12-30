@@ -1,3 +1,4 @@
+import {monsters, pick, encounterFor} from './game/monsters.mjs';
 import {climate,seasonSettings} from '../montreal/seasons.mjs';
 import {loadTerrain} from './ui/montreal-view3d.mjs';
 import {prepareStreet,mountStreet} from '../montreal/street-scene.mjs';
@@ -52,6 +53,10 @@ export const portEncounter={
 };
 
 export async function loadGame(RQ,T) {
+  const fr = RQ.i18n.lang === 'fr';
+  const roster = monsters(fr);
+  for (const enemy of roster) RQ.data.ENEMIES[enemy.id] = enemy;
+  const hunt = (won, road) => encounterFor(pick(roster, won, road), fr);
   if(RQ.experiment.tour){
     const [{createIsland,ribbon},{mountTour},atlas]=await Promise.all([
       import('../montreal/island.mjs'),import('../montreal/tour-scene.mjs'),
@@ -60,7 +65,7 @@ export async function loadGame(RQ,T) {
     const {map,net}=createIsland(RQ.roadnet),path=ribbon(net),env=climate({});
     RQ.mapData=map;
     RQ.data.WORLD.island='Montréal';
-    RQ.montreal={tour:true,net,seasonSettings,groundAt:path.groundAt,
+    RQ.montreal={roster,hunt,tour:true,net,seasonSettings,groundAt:path.groundAt,
       applySettings(settings){Object.assign(env,climate(settings));},
       mount:scene=>mountTour(T,scene,path,atlas,env)};
     return;
@@ -84,7 +89,7 @@ export async function loadGame(RQ,T) {
   RQ.mapData=map;
   RQ.data.WORLD.island='Montréal';
   const environment=climate({});
-  RQ.montreal={encounter,net,grid,seasonSettings,
+  RQ.montreal={roster,hunt,encounter,net,grid,seasonSettings,
     applySettings(settings){Object.assign(environment,climate(settings));},
     groundAt:(x,z)=>groundAt(grid,x,z),
     mount:(scene,webgl2)=>mountStreet(T,scene,assets,'old-port',webgl2,environment)};
