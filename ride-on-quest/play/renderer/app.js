@@ -761,7 +761,21 @@ function boot() {
       // 走るキャラ
       const hrow = el('div', 'minutes');
       hrow.appendChild(el('span', null, t('course.rider')));
-      for (const id of D.HERO_PLAY) {
+      if (city && RQ.cyclists) {
+        // Keep a real RPG hero for quest transitions, saves and ghost records.
+        const picker = el('select', 'min');
+        picker.setAttribute('aria-label', t('course.rider'));
+        const riders = RQ.cyclists.names;
+        for (const [id, name] of Object.entries(riders)) picker.add(new Option(name, id));
+        for (const id of D.HERO_PLAY) picker.add(new Option(D.HEROES[id].n, id));
+        picker.value = Object.hasOwn(riders, settings.cyclist) ? settings.cyclist : settings.rideHero;
+        picker.onchange = () => {
+          settings.cyclist = Object.hasOwn(riders, picker.value) ? picker.value : null;
+          if (!settings.cyclist) settings.rideHero = picker.value;
+          saveJSON(SETTINGS_KEY, settings);
+        };
+        hrow.appendChild(picker);
+      } else for (const id of D.HERO_PLAY) {
         const b = el('button', 'min' + (id === settings.rideHero ? ' on' : '')); b.textContent = D.HEROES[id].n;
         b.onclick = () => { settings.rideHero = id; saveJSON(SETTINGS_KEY, settings); hrow.querySelectorAll('button.who').forEach(x => x.classList.toggle('on', x === b)); };
         b.classList.add('who');
@@ -1127,7 +1141,7 @@ function boot() {
     rideS = { course, side, heroId: settings.rideHero, minutes: settings.minutes };
     rec = newRec(); photo = newPhoto('ride', course.name); rideS.mark = mark();
     outing = { parts: [], ghost: { course: course.id, side }, hero: settings.rideHero, course: course.id }; newOutingTalks();
-    swap(RQ.views.ride(screen, { net, start, plan: RQ.roadnet.coursePlan(net, course, side), ghosts, encounters: city ? null : RQ.encounters.create({ net, ghosts, oncoming, seed: (Date.now() % 2147483647) | 0 }), talkLog: city ? null : talkLog, name: course.name, heroId: rideS.heroId, onBranch: city?.tour?followExit:null, goal: city?.tour && settings.fullLap!==false ? course.dist : null, minutes: rideS.minutes, effect: settings.effect / 100, mode: settings.rideMode, ergPct: settings.ergPct, dots: dotsNow() },
+    swap(RQ.views.ride(screen, { net, start, plan: RQ.roadnet.coursePlan(net, course, side), ghosts, encounters: city ? null : RQ.encounters.create({ net, ghosts, oncoming, seed: (Date.now() % 2147483647) | 0 }), talkLog: city ? null : talkLog, name: course.name, heroId: rideS.heroId, cyclist: city ? settings.cyclist : null, onBranch: city?.tour?followExit:null, goal: city?.tour && settings.fullLap!==false ? course.dist : null, minutes: rideS.minutes, effect: settings.effect / 100, mode: settings.rideMode, ergPct: settings.ergPct, dots: dotsNow() },
       { onEnd: r => finishRide(true, r), onErg: pct => { settings.ergPct = pct; saveJSON(SETTINGS_KEY, settings); },
         // 選んだ時間を走りきった：止めずに「これで終わる／続けて走る（A 自由に走る／B 旅に出る）」を選ぶ（2026-10-22 ユーザー判断。design.md §4.14）
         onTimeUp: city ? null : () => { const rs = rideS; if (!rs) return; rs.timeUp = true;

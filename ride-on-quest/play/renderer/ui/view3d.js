@@ -10,7 +10,7 @@
   // カメラの高さ・距離など主人公を基準にした値は、2.8 のときの値（HERO_BASE）を書いたまま、HS＝HERO_H / HERO_BASE を掛けて縮める
   const HERO_H0 = 1.8, HERO_BASE = 2.8;
 
-  function create(host, { net, heroId, dots = 0 }) {
+  function create(host, { net, heroId, cyclist, dots = 0 }) {
     const T = root.THREE, isl = root.RQ.mapData.island;
     // テスト用：window.__rq.heroH（例 2.8＝前の大きさ）を、3D を作る前に入れると、主人公の背の高さがその値になる。
     // カメラの高さ・後ろの距離・見る先の高さ、主人公を基準にした物（旅人・影・名前の札・足もとの光・道端の NPC）も同じ割合（HS）で縮め、画面の中の主人公の大きさと位置は変えない。既定は HERO_H0（1.8）
@@ -1128,7 +1128,14 @@
     const hero = billboard(heroId, [['back', 0], ['back', 1], ['back', 2], ...(heroRun2d ? RUN_FRAMES : [])], HERO_H), WALK = [0, 1, 0, 2];
     let heroRunning = false;
     // 戦士・魔法使いのフィールドの姿は、ピクセル化したローポリ（2026-10-26 ユーザー判断。ui/hero3d.js・hero3d_wizard.js）。戦闘・ゴースト・旅人などは 2D の板のまま。一時停止の窓のボタンで板に戻せる（RQ.hero3d.enabled）
-    const H3 = root.RQ.hero3d && root.RQ.hero3d.available(heroId) ? root.RQ.hero3d.create(T, { heroH: HERO_H, heroId }) : null;
+    const rider = city && cyclist && root.RQ.cyclists?.create(T, cyclist);
+    if (rider) {
+      scene.add(rider.group);
+      rider.group.scale.setScalar(HERO_H / HERO_H0);
+      // Retain the sprite anchor for occlusion, lighting and camera checks.
+      hero.material.visible = false;
+    }
+    const H3 = !rider && root.RQ.hero3d && root.RQ.hero3d.available(heroId) ? root.RQ.hero3d.create(T, { heroH: HERO_H, heroId }) : null;
     let h3Was = false;
     // 後ろ姿の 2D の絵が無い主人公（SPR.hasBack。エルフ・ワルキューレ・侍・傭兵）は、3D を切っても 3D のまま走らせる（コードの仮の絵の板を出さない。2026-11-05 ユーザー判断「1a」）。
     // 一時停止の窓の 3D のボタンの表示と設定は変えない（RQ.hero3d.enabled はそのまま。ここで見るだけ）。絵が足されたら、ほかの 4 人と同じく板に戻る
@@ -1301,10 +1308,16 @@
       } else if (h3Was) { hero.center.set(0.5, 0); }
       h3Was = use3;
       if (street) hero.position.y -= .6 * HS; // The city road is painted directly on the ground.
+      if (rider) {
+        rider.group.visible = hero.visible;
+        rider.group.position.copy(here);
+        rider.group.rotation.set(-Math.atan2(near0.y - here0.y, fl), Math.atan2(fx, fz), 0, 'YXZ');
+        rider.update(dt, speed, moving && !cad ? undefined : cad);
+      }
       const sh = heroShadow, wp = moving ? SPR.walkPose(crank) : { h: 1 }, wh = 0.5 + (wp.h - 0.5) * amp;   // 影も弾みに合わせる
       sh.position.copy(here).add(new T.Vector3(0, 0.12, 0)); sh.scale.set(HERO_H * (0.5 - 0.1 * wh), HERO_H * 0.12, 1); sh.material.opacity = 0.45 - 0.2 * wh;
       root.__rq.heroGait = { running: heroRunning, kmh, canRun: heroRun };   // テスト用
-      if (!use3) hero.userData.set(!moving ? 0 : heroRunning && heroRun2d ? 3 + GT.RUN[Math.floor(crank * 4) % 4] : WALK[Math.floor(crank * 4) % 4]);   // 歩きは 立ち → 足 → 立ち → もう片足（ペダル1回転で1巡り）。走りは4コマ
+      if (!rider && !use3) hero.userData.set(!moving ? 0 : heroRunning && heroRun2d ? 3 + GT.RUN[Math.floor(crank * 4) % 4] : WALK[Math.floor(crank * 4) % 4]);   // 歩きは 立ち → 足 → 立ち → もう片足（ペダル1回転で1巡り）。走りは4コマ
       // 坂のカメラ（2026-10-27 ユーザー判断 B）：勾配がきついほどカメラを高くして上から見る（坂に角度がついて見える）。勾配 2% から上げはじめ、10% で 3 m（×HS）高く。平らに戻ればもとの真後ろ。
       // 酔わないよう、ゆっくり（約 3 秒で追う）。トンネルの中は上げない
       { const g = Math.abs(inf.grade || 0), want = Math.max(0, Math.min(1, (g - 0.02) / 0.08)) * (1 - tunF); slopeCam += (want - slopeCam) * Math.min(1, dt * 0.35); root.__rq.slopeCam = slopeCam; }   // テスト用

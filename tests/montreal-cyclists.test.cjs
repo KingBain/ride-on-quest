@@ -1,0 +1,46 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const T = require('../ride-on-quest/play/renderer/vendor/three.min.js');
+const RQ = {};
+const src = path.join(__dirname, '../ride-on-quest/play/renderer/ui/cyclists.js');
+vm.runInNewContext(fs.readFileSync(src, 'utf8'), { window: { RQ } });
+
+test('RPG heroes and unavailable models use the existing renderer', () => {
+  for (const id of ['warrior', 'toString', undefined]) assert.equal(RQ.cyclists.create(T, id), null);
+});
+
+for (const id of ['uni', 'single', 'cargo', 'office']) {
+  test(id + ' maintains wheel, knee and pedal contact throughout a revolution', () => {
+    const {group, update} = RQ.cyclists.create(T, id);
+    const parts = name => group.children.filter(o => o.name === name);
+    const wheels = parts('wheel');
+    assert.equal(wheels.length, id === 'uni' ? 1 : 2);
+    for (const w of wheels) assert.ok(Math.abs(new T.Box3().setFromObject(w).min.y) < 1e-5);
+    const top = part => new T.Vector3(0, .43, 0).applyQuaternion(part.quaternion).add(part.position);
+    for (let i=0; i<120; i++) {
+      update(1/120, 6, 60);
+      for (const j of [0,1]) {
+        const shin=parts('shin')[j], shoe=parts('pedal')[j], crank=parts('crank')[j];
+        assert.ok(top(parts('thigh')[j]).distanceTo(shin.position) < 1e-6);
+        assert.ok(top(shin).distanceTo(shoe.position) < 1e-6);
+        const pin=new T.Vector3(0,.155,0).applyQuaternion(crank.quaternion).add(crank.position);
+        assert.ok(Math.abs(pin.y + .075 - shoe.position.y) < 1e-6);
+        assert.ok(Math.abs(pin.z - .055 - shoe.position.z) < 1e-6);
+      }
+    }
+    const angle=parts('crank')[0].rotation.x, roll=wheels[0].rotation.x;
+    update(.1,4,0);
+    assert.notEqual(wheels[0].rotation.x, roll);
+    if (id === 'uni') {
+      assert.equal(parts('crank')[1].rotation.x, wheels[0].rotation.x);
+      assert.equal(parts('crank')[0].rotation.x, wheels[0].rotation.x + Math.PI);
+    }
+    else assert.equal(parts('crank')[0].rotation.x, angle);
+    const stopped=wheels[0].rotation.x;
+    update(.25,0,0);
+    assert.equal(wheels[0].rotation.x, stopped);
+  });
+}
