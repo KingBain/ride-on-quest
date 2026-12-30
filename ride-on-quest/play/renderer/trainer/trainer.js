@@ -5,7 +5,7 @@
   const S = {
     src: 'none',            // 'none' | 'ble' | 'sim'
     noCad: false,           // つないだトレーナーが回転数を送ってこない（A4。noCadCheck）
-    power: 0, cad: 0, hr: null,
+    power: 0, rawPower: 0, powerScale: 100, cad: 0, hr: null,
     grade: 0,               // 送りたい勾配（0.05 = 5%）
     erg: null,              // 目標パワー（W）。null なら勾配を送る
     sent: null,             // 最後に送れた値（勾配は 'g:0.01%単位'、ERG は 'p:W'）
@@ -61,11 +61,21 @@
     if (rawP >= NOCAD_W) { if (!noCadSince) noCadSince = now; if (!S.noCad && now - noCadSince >= NOCAD_MS) { S.noCad = true; blogEvent('noCadence'); } }
     else noCadSince = 0;
   }
+  // Manual software correction is for bike-reported watts only. Never alter a separate meter or ERG commands.
+  function updatePower() {
+    S.rawPower = P.pedalPower(pm ? pm.power : tr.power, S.cad);
+    S.power = pm ? S.rawPower : S.rawPower * S.powerScale / 100;
+  }
+  function setPowerScale(percent) {
+    S.powerScale = Number.isFinite(percent) ? Math.min(150, Math.max(50, Math.round(percent))) : 100;
+    if (S.src === 'ble') updatePower();
+    return S.powerScale;
+  }
   function mix() {
     const raw = pm && pm.cad != null ? pm.cad : tr.cad;
     noCadCheck(pm ? pm.power : tr.power, raw);
     S.cadRaw = raw; S.cad = smoothCad(raw);
-    S.power = P.pedalPower(pm ? pm.power : tr.power, S.cad);   // 足が止まっていればパワーは 0（表示・物理・記録とも。protocol.js の pedalPower）
+    updatePower();
   }
   // FTMS の Control Point に1つ書き、その返事（indication。[0x80, 命令, 結果]）を待つ（2026-11-07：アウターとインナーでパワーが変わる＝ERG が効いていない件）。
   // 書くのは1度に1つ（前の返事を待ってから次を書く。FTMS の決まり）。書いたバイト列と返事は Bluetooth の記録に入れる。
@@ -481,7 +491,7 @@
       if (S.sim.sprint) { S.power = 300; S.cad = 110; }
       else if (S.erg != null && S.sim.power > 0) { S.power += (S.erg - S.power) * Math.min(1, dt * 1.5); S.cad = S.sim.cad; }
       else { S.power = S.sim.power; S.cad = S.sim.power > 0 ? S.sim.cad : 0; }
-      S.power = P.pedalPower(S.power, S.cad);   // 本物のトレーナーと同じく、足が止まっていればパワーは 0
+      S.power = P.pedalPower(S.power, S.cad); S.rawPower = S.power;   // 本物のトレーナーと同じく、足が止まっていればパワーは 0
     }
     sendLoad(now).catch(e => { console.warn('負荷を送れなかった', e); S.sent = null; });
   }
@@ -493,5 +503,5 @@
   const btlogText = () => JSON.stringify({ v: 1, app: 'ride-on-quest', build: root.RQ.build || null, ua: navigator.userAgent, start: new Date(blog.t0).toISOString(), perfAtStart: 0,
     cols: ['ms（ページを開いてから）', '特性（ibd＝FTMS Indoor Bike Data・cp・status・fec・cpm・hr・pm、ev＝出来事）', '16進（ev は出来事の名前）', '読んだあとの回転数（ev は中身）', '読んだあとのパワー', 'ならす前の回転数（2026-11-08 から）'],
     device: S.device, proto: S.proto, rows: blog.rows });
-  root.RQ.trainer = { state: S, smoothCad, btlogText, btlogCount: () => blog.rows.length, note: blogEvent, spinDown, calEnd, scan, stopScan, connect, connectHr, connectPm, disconnect, startSim, setGrade, setTargetPower, tick, onChange: f => listeners.push(f) };
+  root.RQ.trainer = { state: S, setPowerScale, smoothCad, btlogText, btlogCount: () => blog.rows.length, note: blogEvent, spinDown, calEnd, scan, stopScan, connect, connectHr, connectPm, disconnect, startSim, setGrade, setTargetPower, tick, onChange: f => listeners.push(f) };
 })(window);

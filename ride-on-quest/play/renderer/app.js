@@ -74,11 +74,11 @@ function boot() {
   if (city) {
     try {
       const prior=JSON.parse(window.localStorage.getItem('rq.settings') || '{}');
-      for (const key of ['rider','mass','ftp','hrMax','effect','rideHero','hero3d','gfx','dots','units','bgmOn','bgmVol','sfxOn','sfxVol','sfxType','sfxCue'])
+      for (const key of ['rider','mass','ftp','powerScale','hrMax','effect','rideHero','hero3d','gfx','dots','units','bgmOn','bgmVol','sfxOn','sfxVol','sfxType','sfxCue'])
         if (Object.hasOwn(prior,key)) preferences[key]=prior[key];
     } catch (_) {}
   }
-  const settings = Object.assign({ hero3d: true, minutes: 60, difficulty: 'normal', effect: 50, dots: 540, rideHero: 'warrior', rideMode: 'grade', ergPct: 65, ergOn: true, courseId: 'around', playerName: '', weekGoal: 'c4', photos: true, gfx: (RQ.platform.kind === 'web' && matchMedia('(pointer: coarse)').matches) ? 'light' : 'normal', shareUrl: RQ.shareCfg.DEFAULT_URL, shareAuto: false, reportMode: 'local', bgmVol: 70, sfxVol: 80, sfxType: true, sfxCue: true }, RQ.scenes.soundSettings(loadJSON(SETTINGS_KEY, preferences)));   // 音：前のミュートは BGM・効果音のオフに読み替える
+  const settings = Object.assign({ hero3d: true, minutes: 60, difficulty: 'normal', effect: 50, powerScale: 100, dots: 540, rideHero: 'warrior', rideMode: 'grade', ergPct: 65, ergOn: true, courseId: 'around', playerName: '', weekGoal: 'c4', photos: true, gfx: (RQ.platform.kind === 'web' && matchMedia('(pointer: coarse)').matches) ? 'light' : 'normal', shareUrl: RQ.shareCfg.DEFAULT_URL, shareAuto: false, reportMode: 'local', bgmVol: 70, sfxVol: 80, sfxType: true, sfxCue: true }, RQ.scenes.soundSettings(loadJSON(SETTINGS_KEY, preferences)));   // 音：前のミュートは BGM・効果音のオフに読み替える
   Object.assign(settings, saveMap.settings(settings));
   if (RQ.shareCfg.migrate(settings)) saveJSON(SETTINGS_KEY, settings);
   // 単位（2026-10-24 ユーザー判断）：設定で選んでいなければ言語で決める（日本語＝km、英語＝mi）。中の値は SI のまま。体重も中では kg
@@ -97,6 +97,23 @@ function boot() {
   RQ.ui.massKg = () => (settings.rider || 75) + BIKE_KG;   // 人と自転車の重さ（kg）。物理の計算に使う
   RQ.ui.riderKg = () => settings.rider || 75;   // 人の体重（kg）。W/kg に使う
   if (settings.ftp) $('#ftp').value = settings.ftp;
+  settings.powerScale = TR.setPowerScale(settings.powerScale);
+  $('#power-scale').value = settings.powerScale;
+  function showPowerScale() {
+    $('#power-scale-v').textContent = settings.powerScale + ' %';
+    const live = S.src === 'ble' || S.src === 'sim' || !!S.pmDevice;
+    $('#power-scale-raw').textContent = live ? Math.round(S.rawPower) : '—';
+    $('#power-scale-game').textContent = live ? Math.round(S.power) : '—';
+  }
+  function changePowerScale(value) {
+    settings.powerScale = TR.setPowerScale(value);
+    $('#power-scale').value = settings.powerScale;
+    showPowerScale();
+    saveJSON(SETTINGS_KEY, settings);
+  }
+  $('#power-scale').oninput = e => changePowerScale(+e.target.value);
+  $('#power-scale-reset').onclick = () => changePowerScale(100);
+  showPowerScale();
   $('#hr-max').value = settings.hrMax || 185;   // 最大心拍数（心拍のゾーン。2026-10-24）
   $('#difficulty').value = settings.difficulty;
   $('#week-goal').value = settings.weekGoal;
@@ -518,6 +535,7 @@ function boot() {
     if (e.key === 'Escape' && switchBox) { const b = switchBox.querySelector('.course-foot button'); if (b) b.click(); return; }   // コース替えの窓：Esc は「戻る」
     if (e.key === 'Escape' && (run || trialOn || rideS) && $('#cal').hidden) setPaused(!paused);
     if ((e.key === 'e' || e.key === 'E') && !e.repeat && !(e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) && toggleErg()) { e.preventDefault(); return; }   // ERG のオン・オフ   // 校正の窓が出ている間は、Esc で再開しない
+    if (!$('#settings').hidden && e.target?.id === 'power-scale' && /^(Arrow|Home|End|Page)/.test(e.key)) return;
     if (!paused && ftpAdjustable() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { stepFtp(e.key === 'ArrowRight' ? 1 : -1); e.preventDefault(); return; }
     if (!paused && view && view.key) view.key(e);
   });
@@ -1770,6 +1788,7 @@ function boot() {
         note: S.stale ? t('hud.noData') : S.re.trainer || S.re.hr || S.re.pm ? t('hud.reconnect') : S.noCad ? t('hud.noCad') : autoPaused ? t('hud.autoPause') : ergOff >= ERG_OFF_SEC ? t('hud.ergOff') : '' });
     }
     $('#m-power').textContent = Math.round(S.power);
+    if (!$('#settings').hidden) showPowerScale();
     $('#m-cad').textContent = Math.round(S.cad);
     $('#m-grade').textContent = S.erg != null ? Math.round(S.erg) : (S.grade * 100).toFixed(1);
     $('#m-grade').classList.toggle('down', S.erg != null && S.ergWant != null && S.erg < S.ergWant - 1);
