@@ -22,7 +22,8 @@
       group.add(node);
       return node;
     }
-    const body = batch('frame');
+    const frame = batch('frame'), torso = batch('torso');
+    let body = frame;
     function part(parent, geometry, color, x,y,z) {
       const mesh = new T.Mesh(geometry, material);
       mesh.position.set(x,y,z);
@@ -111,6 +112,7 @@
     const lean = sport ? .31:office ? .11:cargo ? .08:0;
     const shoulder = hip+(sport ? .37:.46), z = seat+lean;
     oval(ink,0,hip,seat,.17,.119,.14);
+    body = torso;
     box(coat,0,(hip+shoulder)/2,seat+lean/2,.36,Math.hypot(lean,shoulder-hip),.23).rotation.x=Math.atan2(lean,shoulder-hip);
     bar(skin,.078,[0,shoulder-.03,z],[0,shoulder+.13,z+.035]);
     function head(x,y,z,hue,k) {
@@ -132,8 +134,11 @@
       oval(coat,...elbow,.072,.072,.072);
       oval(coat,s*.155,shoulder-.06,z,.087,.086,.09);
       bar(coat,.085,[s*.145,shoulder-.06,z],elbow);
+      // The grips anchor the forearms. The unicyclist balances with free arms.
+      if (!uni) body = frame;
       bar(sport?skin:coat,.061,elbow,hand);
       oval(sport?ink:skin,...hand,.066,.069,.07);
+      body = torso;
       const thigh=batch('thigh'), shin=batch('shin'), shoe=batch('pedal'), arm=batch('crank');
       tube(thigh,office?coat:ink,.083,[0,0,0],[0,.43,0]);
       part(thigh,new T.SphereGeometry(.073,8,6),office?coat:ink,0,.43,0);
@@ -155,6 +160,7 @@
     } else if (cargo) {
       oval(0x643326,.064,1.65,-.175,.091,.078,.098);
       oval(0x643326,.106,1.57,-.24,.075,.18,.073).rotation.z=.35;
+      body = frame;
       box(0x225269,0,.91,rear-.13,.33,.41,.082);
       box(0x46a8bc,0,.975,rear,.285,.36,.216);
       head(0,1.25,rear,0xf78629,.81);
@@ -174,12 +180,18 @@
       box(cream,0,1.415,.078,.133,.123,.04);
       box(0xc93548,0,1.36,.107,.043,.17,.022).rotation.x=.19;
       box(cream,0,1.46,-.126,.248,.046,.05);
+      body = frame;
       box(leather,-.19,.575,rear,.154,.352,.438);
       box(0xca8049,-.19,.69,rear,.16,.122,.45);
       box(0xffcf68,-.273,.63,rear,.019,.062,.058);
       box(0xff4232,0,.73,rear-.222,.105,.055,.023);
     }
     group.children.forEach(bake);
+    // Roll around the seated hips in rider space, independent of road pitch and yaw.
+    torso.position.y = hip;
+    torso.children[0].position.y = -hip;
+    const maxLean = T.MathUtils.degToRad(uni ? 3.5 : sport ? 2.8 : office ? 2 : 1.7);
+    let effort = 0;
 
     // The unicycle is direct drive. Freewheels can coast while the pedals stop.
     let phase=0;
@@ -188,6 +200,11 @@
       for(const w of wheels) w.rotation.x=(w.rotation.x+travel)%(2*Math.PI);
       const rpm=Number.isFinite(cadence)?Math.max(0,cadence):Math.min(95,speed*15);
       phase=(phase+(uni?travel:speed>0?rpm*dt*Math.PI/30:0))%(2*Math.PI);
+      // Shift toward each descending pedal. Ease out at rest and soften fast spins.
+      const spin = uni ? Math.abs(speed) / radius * 30 / Math.PI : rpm;
+      const target = speed > 0 ? Math.min(1, spin / 35, 110 / Math.max(1, spin)) : 0;
+      effort += (target - effort) * (1 - Math.exp(-dt / .15));
+      torso.rotation.z = -maxLean * effort * Math.sin(phase);
       for (const {s,thigh,shin,shoe,arm} of legs) {
         const a=phase+(s<0?Math.PI:0);
         arm.rotation.x=a;
