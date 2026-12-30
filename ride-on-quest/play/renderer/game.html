@@ -23,6 +23,7 @@
   <div class="grow"></div>
   <div id="now-playing" class="conn" hidden></div>
   <button data-i18n="bar.pause" id="b-pause" hidden>Pause</button>
+  <button id="ride-tools" aria-expanded="false" data-i18n="bar.tools">Outils</button>
   <button data-i18n="bar.connect" id="b-connect">🔗 Connexion</button>
   <button data-i18n="bar.hr" id="b-hr">♥ Cardio</button>
   <button data-i18n="bar.pm" id="b-pm">⚡ Capteur de puissance</button>
@@ -44,8 +45,9 @@
 <div id="settings" class="modal" hidden>
   <div class="box">
     <h2 data-i18n="set.title">Réglages</h2>
+    <div id="profile-rider"></div>
     <label><span data-i18n="set.lang">Langue</span> <select id="lang"><option value="fr">Français</option><option value="en">English</option></select></label>
-    <label><span data-i18n="set.units">Unités</span> <select id="units"><option data-i18n="set.units.metric" value="metric">Métriques (km · m · kg)</option><option data-i18n="set.units.imperial" value="imperial">Impériales (mi · pi · lb)</option></select></label>
+    <label><span data-i18n="set.units">Unités</span> <select id="units"><option data-i18n="set.units.canadian" value="canadian">Canadiennes (km · m · lb)</option><option data-i18n="set.units.metric" value="metric">Métriques (km · m · kg)</option><option data-i18n="set.units.imperial" value="imperial">Impériales (mi · pi · lb)</option></select></label>
     <label><span data-i18n="set.mass">Votre poids (celui du vélo est ajouté automatiquement)</span> <input id="mass" type="number" min="25" max="330" step="1" value="75"> <span id="mass-u">kg</span></label>
     <label><span data-i18n="set.name">Nom affiché au-dessus de votre fantôme</span> <input id="player-name" type="text" maxlength="8" placeholder="Voyageur" data-i18n-ph="set.namePh" size="10"></label>
     <p id="player-name-note" class="hint warn" hidden></p>
@@ -88,9 +90,11 @@
         <option value="https://www.cjlo.com/">1690 AM · CJLO</option>
       </select>
     </label>
-    <a id="mtl-radio-open" target="_blank" rel="noopener noreferrer" data-i18n="set.radioOpen" style="display:inline-block;padding:12px 0;color:inherit;text-decoration:underline">Ouvrir la station ↗</a>
-    <p data-i18n="set.radioHint" class="hint">La musique du jeu sera désactivée. Lancez le direct dans le nouvel onglet, puis revenez au jeu. Pour rétablir la musique, fermez cet onglet et cochez la case ci-dessus.</p>
+    <a id="mtl-radio-open" target="_blank" rel="noopener noreferrer" data-i18n="set.radioOpen">Ouvrir la station ↗</a>
+    <button type="button" hidden id="restore-music" data-i18n="set.restoreMusic">Quitter le mode radio</button>
+    <p data-i18n="set.radioHint" class="hint">Lancez le direct dans le nouvel onglet, puis revenez ici. Seule la musique du jeu est coupée. Fermez cet onglet et quittez le mode radio pour rétablir vos réglages.</p>
     <p data-i18n="set.bgmOtherApp" class="hint">Pour écouter une autre application (Spotify, Musique, etc.), désactivez la musique du jeu. Si la lecture s’interrompt encore, coupez aussi les effets sonores.</p>
+    <label><span data-i18n="set.wind">Vent à vélo</span> <input id="wind-vol" type="range" min="0" max="100" step="5" value="45"> <output id="wind-vol-v">45 %</output></label>
     <label><input id="sfx-on" type="checkbox" checked> <span data-i18n="set.sfx">Volume des effets sonores</span> <input id="sfx-vol" type="range" min="0" max="100" step="5" value="80"> <output id="sfx-vol-v">80 %</output></label>
     <label><input id="sfx-type" type="checkbox" checked> <span data-i18n="set.sfxType">Bips des dialogues</span></label>
     <label><input id="sfx-cue" type="checkbox" checked> <span data-i18n="set.sfxCue">Signaux sonores de précision</span></label>

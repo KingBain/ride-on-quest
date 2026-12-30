@@ -383,5 +383,31 @@
     if (!as) return false;
     try { const want = bgm ? 'auto' : 'ambient'; if (as.type !== want) as.type = want; return true; } catch (_) { return false; }
   }
-  (root.RQ = root.RQ || {}).synth = { resume, revive, state, ready, now, setBus, makeGain, fade, kill, note, recVoice, preload, prepare, unlockAll, bufferMode, setMix, made: () => made, slots: () => slots.size, pcmCount: () => pcm.size };
+  // Filtered air noise follows road speed independently of music and combat.
+  let air;
+  function wind(speed) {
+    if (!air && (!ready() || !speed)) return;
+    if (!air) {
+      const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i=0; i<samples.length; i++) samples[i] = Math.random()*2-1;
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+      source.buffer = buffer;
+      source.loop = true;
+      filter.type = 'lowpass';
+      filter.frequency.value = 640;
+      air = ctx.createGain();
+      air.gain.value = 0;
+      source.connect(filter).connect(air).connect(master);
+      source.start();
+    }
+    const level = Math.min(0.24, speed * 0.022);
+    if (level === air.target) return;
+    air.target = level;
+    air.gain.setTargetAtTime(level, ctx.currentTime, 0.15);
+  }
+  if (root.document) root.document.addEventListener('visibilitychange', () => {
+    if (root.document.hidden) wind(0);
+  });
+  (root.RQ = root.RQ || {}).synth = { wind, resume, revive, state, ready, now, setBus, makeGain, fade, kill, note, recVoice, preload, prepare, unlockAll, bufferMode, setMix, made: () => made, slots: () => slots.size, pcmCount: () => pcm.size };
 })(window);

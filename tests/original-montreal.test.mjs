@@ -78,7 +78,12 @@ test('opt-in precedes game initialization and confines storage to its revision',
     vm.runInNewContext(select,ctx);
     return ctx.RQ?.experiment;
   }
-  const experiment=start('?world=montreal');
+  const island=start('?world=montreal');
+  assert.equal(island.tour,true);
+  assert.equal(island.prefix,start('?world=montreal&route=island').prefix);
+  assert.equal(island.prefix,start('?world=montreal&route=old-port').prefix);
+  const experiment=start('?world=montreal&route=pilot');
+  assert.notEqual(island.prefix,experiment.prefix);
   assert.deepEqual(writes,[]);
   assert.equal(experiment.prefix,'rq.montreal.'+graph.revision+'.');
   const store=experiment.storage();
@@ -87,7 +92,7 @@ test('opt-in precedes game initialization and confines storage to its revision',
   store.setItem('rq.records','ride');
   store.removeItem('rq.resume');
   assert.equal(store.length,2);
-  assert.equal(start('?world=montreal').storage().getItem('rq.settings'),'city');
+  assert.equal(start('?world=montreal&route=pilot').storage().getItem('rq.settings'),'city');
   assert.equal(localStorage['rq.settings'],'real settings');
   assert.equal(localStorage['rq.resume'],'real ride');
   assert.equal(localStorage['roq.montreal.old-port.v1'],'pilot');

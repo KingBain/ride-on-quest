@@ -18,7 +18,7 @@ fs.mkdirSync(out,{recursive:true});
         const get=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args)};
       });
-      await page.goto(base+'/?world=montreal');
+      await page.goto(base+'/?world=montreal&route=pilot');
       await page.evaluate(()=>localStorage.setItem('rq.lang','en'));
       await page.fill('#pin','4567');
       await page.waitForURL('**/game.html*');

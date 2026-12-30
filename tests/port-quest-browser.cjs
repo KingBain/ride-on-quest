@@ -34,7 +34,7 @@ const prior={'rq.heroes':'{"wizard":{"level":5,"best":6}}','rq.lang':'en','rq.se
       await page.waitForURL(suffix.startsWith('#')?'**/montreal/':'**/game.html*');
       return page;
     }
-    const page=await enter('?world=montreal');
+    const page=await enter('?world=montreal&route=pilot');
     const shot=async name=>{
       await page.waitForTimeout(['dialogue','reward'].includes(name)?1800:350);
       await page.screenshot({path:out+'/'+name+'.png'});

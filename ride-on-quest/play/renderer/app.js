@@ -70,10 +70,10 @@ function boot() {
   let saveFailed = false, saveWarned = false;
   const saveJSON = (k, v) => { try { STORE.setItem(k, JSON.stringify(v)); return true; } catch (e) { saveFailed = true; console.warn('記録を書けなかった', k, e); return false; } };
   // Seed only ride preferences. Never import progression, sharing or a checkpoint.
-  let preferences=city?{units:'metric'}:{};
+  let preferences=city?{units:'canadian'}:{};
   if (city) {
     try {
-      const prior=JSON.parse(window.localStorage.getItem('rq.settings') || '{}');
+      const prior=JSON.parse((city.tour && window.localStorage.getItem('rq.montreal.aq-b39a483b7c14b2bf.rq.settings')) || window.localStorage.getItem('rq.settings') || '{}');
       for (const key of ['rider','mass','ftp','powerScale','hrMax','effect','rideHero','hero3d','gfx','dots','units','bgmOn','bgmVol','sfxOn','sfxVol','sfxType','sfxCue'])
         if (Object.hasOwn(prior,key)) preferences[key]=prior[key];
     } catch (_) {}
@@ -89,7 +89,7 @@ function boot() {
   delete settings.mass; delete settings.bike;
   const unitsNow = () => RQ.units.set(settings.units || RQ.units.defaultFor(RQ.i18n.lang));
   function showUnits() {
-    const imp = RQ.units.get() === 'imperial', m = $('#mass');
+    const imp = RQ.units.massU() === 'lb', m = $('#mass');
     m.min = imp ? 55 : 25; m.max = imp ? 330 : 150; m.value = RQ.units.massV(settings.rider);
     $('#mass-u').textContent = RQ.units.massU(); $('#m-speed-u').textContent = RQ.units.speedU(); $('#units').value = RQ.units.get();
   }
@@ -157,7 +157,22 @@ function boot() {
   $('#effect').oninput = e => { $('#effect-v').textContent = e.target.value + ' %'; };
   $('#bgm-on').addEventListener('change', e => { $('#bgm-vol').disabled = !e.target.checked; });   // オフの間は音量を動かせない（値は覚えている）
   $('#sfx-on').addEventListener('change', e => { $('#sfx-vol').disabled = !e.target.checked; });
-  // Only use URLs from the station list, even when restoring imported settings.
+  // Wind has its own level, independent of music and combat.
+  const wind = $('#wind-vol');
+  wind.parentElement.hidden = !city;
+  wind.value = settings.windVol ?? 45;
+  wind.oninput = () => {
+    settings.windVol = +wind.value;
+    $('#wind-vol-v').textContent = wind.value + ' %';
+  };
+  wind.oninput();
+  wind.onchange = saveSettings;
+  const tools = $('#ride-tools');
+  tools.onclick = () => {
+    const open = $('#bar').classList.toggle('expanded');
+    tools.setAttribute('aria-expanded', open);
+  };
+  // Only restore stations from the built-in list.
   const station = $('#mtl-radio'), stationLink = $('#mtl-radio-open');
   if (Array.from(station.options).some(o => o.value === settings.radioStation)) {
     station.value = settings.radioStation;
@@ -168,8 +183,12 @@ function boot() {
     saveJSON(SETTINGS_KEY, settings);
   };
   stationLink.onclick = () => {
-    const music = $('#bgm-on');
-    if (music.checked) music.click();
+    RQ.music.radio(true);
+    $('#restore-music').hidden = false;
+  };
+  $('#restore-music').onclick = () => {
+    RQ.music.radio(false);
+    $('#restore-music').hidden = true;
   };
   $('#bgm-vol').oninput = e => { $('#bgm-vol-v').textContent = e.target.value + ' %'; RQ.music.setVolumes({ bgmVol: +e.target.value }); };   // 動かしているあいだも、聞きながら決められる
   $('#sfx-vol').oninput = e => { $('#sfx-vol-v').textContent = e.target.value + ' %'; RQ.music.setVolumes({ sfxVol: +e.target.value }); };
@@ -204,7 +223,12 @@ function boot() {
     const n = RQ.platform.ridesDelete ? await RQ.platform.ridesDelete({ url, owner: reportOwner() }) : null;
     note.textContent = n == null ? t('report.forgetFailed') : t('report.forgot', { n });
   };
-  $('#b-settings').onclick = () => { $('#settings').hidden = false; showSelfGhosts(); };
+  $('#b-settings').onclick = () => {
+    const portrait = RQ.riderPortrait(city && settings.cyclist);
+    $('#profile-rider').replaceChildren(...(portrait ? [portrait, portrait.getAttribute("aria-label")] : []));
+    $('#settings').hidden = false;
+    showSelfGhosts();
+  };
   // 設定：このブラウザ（アプリ版はこのパソコン）に残っている自分の走り（ゴースト）の数（2026-11-15 試走 U9・判断 36c：ユーザー「最近、ゴーストが全然走ってないような気がする」。
   // 保存できているかを実機で見られるように）。今の道の網の版で使える本数と、いちばん新しい走りの日付・コース。読めないときは、残せないことが分かる文に
   async function showSelfGhosts() {
@@ -1218,16 +1242,18 @@ function boot() {
     const rs = rideS; if (!rs || !rec) return showSelect();
     const hero = D.HEROES[rs.heroId], c = rs.course, side = startLabel(c, rs.side);
     let gain = 0; rec.samples.forEach((s, i) => { if (i && s.alt != null) gain += Math.max(0, s.alt - rec.samples[i - 1].alt); });
+    const rider = city && RQ.cyclists.rider(settings.cyclist);
+    const minutes = Math.round(rec.samples.length / 60);
     const km = RQ.units.dist(rec.dist / 1000, 2), gainS = RQ.units.elev(gain);   // 表示の単位（RQ.units）
     showReport({
       hero: rs.heroId, cleared: done, course: c.id, ghost: { course: c.id, side: rs.side }, facts: { ...rs.facts, islandLoop: (c.id === 'around' || c.id === 'tour') && rec.dist >= c.dist },
       story: { kind: 'ride', hero: heroFacts(rs.heroId), cleared: !!done, course: c.name },
       title: done ? t('ride.report') : t('ride.reportPart'),
-      sub: () => t('ride.reportSub', { date: dateStr(), island: D.WORLD.island, course: c.name, side, m: rs.minutes, hero: hero.n }),
+      sub: tr => t('ride.reportSub', { date: dateStr(), island: D.WORLD.island, course: c.name, side, duration: U.mmss(tr.sec), hero: rider?.name || hero.n }),
       king: tr => t('ride.king', { island: D.WORLD.island, km, gain: gainS, tss: tr.tss }),
       game: [[t('rep.course'), t('ride.courseSide', { course: c.name, side: rs.side === 'right' ? t('ride.cw') : t('ride.ccw') })], [t('rep.dist'), km], [t('rep.gain'), gainS]],
       stravaText: tr => [t('ride.stravaTitle', { course: c.name }), '',
-        t('ride.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: rs.minutes, side }),
+        t('ride.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: minutes, side }),
         t('ride.stravaKm', { km, gain: gainS, v: RQ.mapData.island.vScale }),
         `NP ${tr.np} W・IF ${tr.IF.toFixed(2)}・TSS ${tr.tss}・${tr.kj} kJ`].join('\n'),
     });
@@ -1681,7 +1707,10 @@ function boot() {
     run = null; rec = null; rideS = null; outing = null; freeSeg = null; swap(null); endWorld(); resumeDone();   // 控え（rq.resume）は、FIT を書けてから消す（下の saveThenClear。2026-11-11 見直し A1）
     const clearAfter = save => RES.saveThenClear(LS, startMs, save);
     const fitness = { series: RQ.fitness.series(recs), weekly: RQ.fitness.weekly(recs), now: RQ.fitness.now(recs) };   // 体力の推移（今日の旅も入れて）
-    swap(RQ.views.summary(screen, { stravaText, title: o.title, sub: o.sub(tr), samples, ftp, hrMax: settings.hrMax || 185, rider: RQ.ui.riderKg(), dist, king, game, fitness, onBack: showSelect }));
+    swap(RQ.views.summary(screen, {
+      cyclist: city && settings.cyclist, hero: o.hero,
+      onAgain: city?.tour && o.story?.kind === 'ride' ? () => askTrainer(() => startRide(o.course, o.ghost.side)) : null,
+      stravaText, title: o.title, sub: o.sub(tr), samples, ftp, hrMax: settings.hrMax || 185, rider: RQ.ui.riderKg(), dist, king, game, fitness, onBack: showSelect }));
     { const sv = view; storyP.then(text => { if (text && sv.setStravaText) { sv.setStravaText(text); window.__rq.storyText = text; } }); }
     if (saveFailed && !saveWarned) { saveWarned = true; U.pickWin(screen, { title: t('store.fullTitle'), note: t('store.full'), buttons: [['OK', null]] }); }   // 記録を書けなかった（A7）   // 届いたら「説明をコピー」の中身を差し替える
     const ph = photo; photo = null;
@@ -1843,6 +1872,8 @@ function boot() {
     skipBtn.hidden = !(((run && !run.done) || rideS) && !paused && view && view.kind === 'battle' && view.canSkip && view.canSkip());
     if (!ftpBox.hidden) ftpBox.querySelector('b').textContent = `${U.ftp()} W`;
     const h = (world && world.hudInfo()) || (view && view.hudInfo && view.hudInfo()) || { ele: 0, grade: S.grade, v };   // 3D の中では、その速さ
+    if (city) RQ.synth.wind(!halt && rideS && view?.kind === 'ride' && !document.hidden
+      ? h.v * settings.windVol / 100 : 0);
     // Pair the displayed road speed and grade with the existing local FTMS
     // log. No location or rider weight. Skip pauses and background catch-up.
     if (draw && !halt && (world || view?.hudInfo) && S.src === 'ble' &&

@@ -1,4 +1,3 @@
-// Montréal's two worlds have independent saves. Only carry the chosen rider and route between them.
 (function (RQ) {
   const element = (tag, cls, label) => {
     const e = document.createElement(tag);
@@ -11,6 +10,15 @@
     b.onclick = action;
     return b;
   }
+
+  RQ.riderPortrait = id => {
+    const index = Object.keys(RQ.cyclists.names).indexOf(id);
+    if (index < 0) return null;
+    const portrait = element('span', 'mt-art sprite-' + index);
+    portrait.setAttribute('role', 'img');
+    portrait.setAttribute('aria-label', RQ.cyclists.names[id]);
+    return portrait;
+  };
 
   RQ.monsterToggle = function (settings, save) {
     const toggle = button(RQ.i18n.t('hunt.off'), () => {
@@ -51,29 +59,12 @@
       menu.replaceChildren();
       menu.scrollTop = 0;
     }
-    const port = {id:'old-port', name:fr ? 'Vieux-Port' : 'Old Port'};
-    const island = tour ? courses : RQ.montreal.islandRoutes;
-    const network = [island[0], tour ? port : courses[0], ...island.slice(1)];
-    function openRoute(id) {
-      const url = new URL(location.href);
-      if (id === port.id) url.searchParams.delete('route');
-      else url.searchParams.set('route', 'island');
-      url.hash = new URLSearchParams({course:id, rider:settings.cyclist || settings.rideHero});
-      location.assign(url.href);
-    }
-    function enterNetwork() {
-      if (tour) return riders();
-      const url = new URL(location.href);
-      url.searchParams.set('route', 'island');
-      url.hash = 'riders';
-      location.assign(url.href);
-    }
     function title() {
       stage('mt-title');
       const logo = element('h1', 'mt-logo', 'VÉLO ');
       logo.append(element('span', '', '514'));
       const actions = element('div', 'mt-actions');
-      actions.append(button(fr ? `▶  Île de Montréal · ${network.length} parcours` : `▶  Island network · ${network.length} routes`, enterNetwork, 'gold'),
+      actions.append(button(fr ? `▶  Île de Montréal · ${courses.length} parcours` : `▶  Island network · ${courses.length} routes`, () => riders(), 'gold'),
         button(RQ.i18n.t('hunt.book'), badges, 'mt-book'));
       menu.append(logo, element('div', 'mt-city', 'MONTRÉAL'), actions);
     }
@@ -124,13 +115,8 @@
         if (index != null) area = index;
         refresh();
       };
-      const atlas = drawAtlas(map, net, courses, tour, choose);
-      // An active ride can only switch within its loaded road graph.
-      const entries = back ? courses : network;
-      for (const c of entries) {
-        const label = c.id === port.id ? port.name + ' · ' + RQ.units.dist(5.2145).replace('.', fr ? ',' : '.') : c.name;
-        list.append(button(label, () => courses.includes(c) ? choose(c) : openRoute(c.id)));
-      }
+      const atlas = drawAtlas(map, net, courses, tour, choose, settings.cyclist);
+      for (const c of courses) list.append(button(c.name, () => choose(c)));
       for (const id of ['right', 'left']) {
         directions.append(button('', () => { side = id; refresh(); }, 'side-btn ' + id[0]));
       }
@@ -140,7 +126,7 @@
         settings.courseSide = side;
         if (tour) settings.tourStart = coast[area].id;
         save();
-        [...list.children].forEach((b,i) => b.setAttribute('aria-pressed', entries[i] === c));
+        [...list.children].forEach((b,i) => b.setAttribute('aria-pressed', courses[i] === c));
         starts.hidden = !(tour && c.loop);
         if (tour) district.textContent = coast[area].name;
         [...directions.children].forEach((b,i) => {
@@ -178,7 +164,9 @@
       refresh();
     }
     const incoming = new URLSearchParams(location.hash.slice(1));
-    const target = courses.find(c => c.id === incoming.get('course'));
+    const oldPort = tour && incoming.get('course') === 'old-port';
+    const target = courses.find(c => c.id === (oldPort ? 'tour' : incoming.get('course')));
+    if (oldPort) settings.tourStart = 0;
     if (page === 'routes') routes();
     else if (target) {
       history.replaceState(history.state, '', location.pathname + location.search);
@@ -198,9 +186,9 @@
   };
 
   // Rotate the game grid into the long, west-to-east axis of the island.
-  function drawAtlas(canvas, net, courses, tour, choose) {
+  function drawAtlas(canvas, net, courses, tour, choose, cyclist) {
     const w = canvas.width = 400, h = canvas.height = 180;
-    const g = canvas.getContext('2d');
+    const g = canvas.getContext('2d', {willReadFrequently:true});
     const roads = courses.map(c => c.roads.map(key => net.roads[net.byName.get(key)]));
     const raw = roads[0].flatMap(r => r.grid);
     const extent = k => {
@@ -275,7 +263,7 @@
         '     wwws','    wwws','   wwwss','  wwwss',' wwwss',
         ' wwws  wwwwwww',' www wwwsssswww',' ww wwwddddddwww','  wwwwsssssswwww','   ssssssssssss'
       ]);
-      stamp(261,129,[
+      stamp(284,94,[
         '    rwwr','  rw    wr',' w   ww   w',' r w ww w r','w   wwww   w',
         'wwwwwrrwwwww','w   wwww   w',' r w ww w r',' w  w  w  w','  rw    wr',
         '   wrwwrw','  ww    ww',' www    www'
@@ -297,20 +285,72 @@
       const nearest = lines[0].reduce((j,line,i) => dist(line)<dist(lines[0][j]) ? i : j,0);
       choose(courses[match], tour && match===0 ? nearest : undefined);
     };
-    return (course,side,area) => {
+    const rider = Object.keys(RQ.cyclists.names).indexOf(cyclist);
+    const sheet = new Image();
+    let redraw;
+    sheet.onload = () => redraw?.();
+    if (rider >= 0) sheet.src = 'riders.png';
+
+    function flag(x, y, finish, left) {
+      const top = y < 18 ? y + 6 : y - 16;
+      const fx = left ? x - 13 : x + 1;
+      box(x-1, Math.min(y,top), 3, 17, '#211831');
+      box(x, Math.min(y,top)+1, 1, 15, '#fff6c5');
+      box(fx-1,top,14,11,'#211831');
+      box(fx,top+1,12,9,finish ? '#ffcf4a' : '#119451');
+      if (finish) {
+        for (let j=0;j<3;j++) for (let i=j%2;i<4;i+=2)
+          box(fx+i*3,top+1+j*3,3,3,'#211831');
+      } else {
+        for (let i=0;i<4;i++) box(fx+4+i,top+2+i,1,7-i*2,'#fff');
+      }
+      box(x-2,y-2,5,5,'#211831'); box(x-1,y-1,3,3,'#fff');
+    }
+
+    function paint(course,side,area) {
+      redraw = () => paint(course,side,area);
       g.putImageData(base,0,0);
       const path=lines[courses.indexOf(course)];
       trace(path,5,'#55223f'); trace(path,3,'#ff6348'); trace(path,1,'#ffed82');
       const node = tour && course.loop ? area.a : side==='right'?course.start:course.end;
       const [x,y]=xy(RQ.mapData.roads.nodes[node]);
-      if (y<16) {
-        box(x-1,y,3,16,'#211831'); box(x,y,1,15,'#fff6c5');
-        box(x+1,y+7,12,9,'#211831'); box(x+1,y+8,11,7,'#ffcb48');
-      } else {
-      box(x-1,y-15,3,16,'#211831'); box(x,y-14,1,14,'#fff6c5');
-      box(x+1,y-15,12,9,'#211831'); box(x+1,y-14,11,7,'#ffcb48');
+      const reverse = side === 'left';
+      const labels = course.loop ? [tour ? area.name : course.name] : [course.labels[0],course.labels.at(-1)];
+      if (reverse) labels.reverse();
+      canvas.setAttribute('aria-label', course.name + ' · ' + labels.join(' → '));
+      const end = course.loop ? [x,y] : xy(RQ.mapData.roads.nodes[reverse ? course.start : course.end]);
+      const points = path.flat();
+      if (reverse) points.reverse();
+      let last = points[0];
+      for (const p of points) {
+        const dx=p[0]-last[0], dy=p[1]-last[1];
+        if (Math.hypot(dx,dy)<16) continue;
+        last = p;
+        g.save();
+        g.translate(...p); g.rotate(Math.atan2(dy,dx));
+        g.beginPath(); g.moveTo(-3,-3); g.lineTo(2,0); g.lineTo(-3,3);
+        g.lineWidth=3; g.strokeStyle='#351632'; g.stroke();
+        g.lineWidth=1.5; g.strokeStyle='#fff9b0'; g.stroke();
+        g.restore();
       }
-      box(x-2,y-2,5,5,'#251d43'); box(x-1,y-1,3,3,'#fffbd5');
-    };
+      const margin = rider >= 0 ? 13 : 0;
+      // Keep both flags on the canvas at the western and eastern tips.
+      const markerX = Math.max(15+margin,Math.min(w-15-margin,x));
+      if (margin) {
+        box(markerX-margin,y-1,margin*2,3,'#211831');
+        box(markerX-margin,y,margin*2,1,'#fff6c5');
+      }
+      if (course.loop) flag(markerX-margin,y,true,true);
+      else flag(...end,true,end[0]>w-16);
+      flag(markerX+margin,y,false,false);
+      if (rider >= 0 && sheet.naturalWidth) {
+        const sw = sheet.naturalWidth / 4;
+        g.imageSmoothingEnabled = false;
+        g.save(); g.fillStyle="#251d43"; g.beginPath(); g.arc(markerX,y-10,11,0,Math.PI*2); g.fill(); g.restore();
+        g.drawImage(sheet,rider*sw,0,sw,sheet.naturalHeight,
+          Math.round(markerX)-14,Math.round(y)-20,28,24);
+      }
+    }
+    return paint;
   }
 })(window.RQ);

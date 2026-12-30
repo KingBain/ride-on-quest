@@ -106,3 +106,37 @@ img.mt-art { background:none; object-fit:contain }
 .no-monsters[aria-pressed="true"]::before { content:"✓ " }
 .ride.hunting > :not(.ride3d) { visibility:hidden }
 .ride-medal { position:absolute; z-index:6; top:23%; left:50%; transform:translateX(-50%); color:#ffe18d; pointer-events:none; text-align:center; max-width:80% }
+
+/* Let portrait panels take their natural height inside the scrolling menu. */
+@container (max-width:620px) {
+  #screen .mt-routes { grid-template-rows:max-content max-content; align-content:start }
+  .mt-routes .mt-left,.mt-routes .mt-panel { min-width:0; min-height:max-content }
+  .mt-routes .mt-map { height:42cqw; flex:none }
+  .mt-routes .mt-nav { width:100%; flex-wrap:wrap }
+}
+#ride-tools { display:none }
+body:has(.ride) #bar:has(#b-pause:not([hidden])) {
+  padding-block:1px; gap:5px; justify-content:center; flex-wrap:wrap;
+}
+body:has(.ride) #bar:has(#b-pause:not([hidden])) #ride-tools { display:block }
+body:has(.ride) #bar:has(#b-pause:not([hidden])):not(.expanded) > :not(#b-pause,#ride-tools,.mini) { display:none }
+body:has(.ride) #bar button { min-height:34px; font-size:14px; padding:3px 9px }
+.ride .rplate { top:1%; padding:3px 8px; max-width:60%; min-width:0; box-sizing:border-box }
+.ride .rplate .name { font-size:clamp(12px,3cqh,20px) }
+.ride .rplate .name .sub { display:none }
+.ride .rplate .sub { font-size:clamp(11px,2.5cqh,17px); line-height:1.1 }
+.ride .rplate .progress { margin-top:2px; height:3px }
+.report-head .brand .mt-art { width:88px; margin:0; image-rendering:pixelated }
+.report-head .grow { min-width:0; overflow-wrap:anywhere }
+.report-head .report-buttons { flex-wrap:wrap }
+@media (max-width:620px) {
+  .report-head { gap:8px }
+  .report-head .brand .mt-art { width:60px }
+  .report-head h2 { font-size:17px; line-height:1.2 }
+  .report-head .report-buttons { width:100% }
+  .report-head .report-buttons .shot { flex-basis:100% }
+  .report-head .report-buttons button { flex:1; white-space:normal; font-size:14px }
+}
+#mtl-radio-open { display:inline-block; padding:12px 0; color:inherit; text-decoration:underline }
+#profile-rider:not(:empty) { display:flex; align-items:center; gap:10px; color:#ffe99c }
+#profile-rider .mt-art { width:72px; image-rendering:pixelated }

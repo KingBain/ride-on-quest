@@ -41,7 +41,7 @@ fs.mkdirSync(out,{recursive:true});
       }
     }
     // Use the original game's clock and camera on the same canal approach.
-    await page.goto(base+'/?world=montreal');
+    await page.goto(base+'/?world=montreal&route=pilot');
     await page.evaluate(()=>localStorage.setItem('rq.lang','en'));
     await page.fill('#pin','4567');
     await page.click('.free-btn');
