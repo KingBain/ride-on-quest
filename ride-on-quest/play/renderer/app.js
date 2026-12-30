@@ -423,7 +423,7 @@ function boot() {
   // 指で押す画面（キーボードが無い）では、キーの文（Esc・E キー）を出さない（2026-11-12 売る前の見直し B8）
   function touchOnly() { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); }
   function setPaused(p) {
-    if (portQuest) portQuest.hidden = !rideS || !!run;
+    if (portQuest) portQuest.hidden = !rideS && !(run?.done && freeSeg);
     paused = p && !!(run || trialOn || rideS);
     $('#pause').hidden = !paused;
     $('#pause .hint').textContent = t(touchOnly() ? 'pause.hintTouch' : 'pause.hint');
@@ -433,17 +433,23 @@ function boot() {
     showErgBtn(); showCourseBtn();
     RQ.music.pause(paused);   // 一時停止のあいだは、曲も止める
   }
-  const portQuest = city && !city.tour && el('button', '', I18N.lang === 'fr' ? 'Quête du Vieux-Port · Clé de la tour de l’Horloge' : 'Old Port quest · Clock Tower key');
+  const portQuest = city && el('button', '', t('hunt.start'));
   if (portQuest) {
     portQuest.id = 'port-quest';
     $('#b-resume').after(portQuest);
     portQuest.onclick = () => {
-      if (!paused || !rideS || run || !view?.takeWorld) return;
-      const { heroId } = rideS, pos = view.position();
-      const current = view.takeWorld();
-      closeRide(); swap(null); rideS = null;
-      questGhost = outing.ghost;
-      startQuestHere(heroId, settings.minutes, pos, current);
+      if (!paused) return;
+      if (rideS && view?.takeWorld) {
+        const { heroId } = rideS, pos = view.position(), current = view.takeWorld();
+        closeRide(); swap(null); rideS = null;
+        questGhost = outing.ghost;
+        startQuestHere(heroId, settings.minutes, pos, current);
+      } else if (run?.done && freeSeg && world) {
+        closeFree();
+        swap(null);
+        beginQuest(run.heroId, settings.minutes, world.checkpoint());
+        nextSegment();
+      } else return;
       setPaused(false);
       snapshot();
     };
@@ -703,11 +709,42 @@ function boot() {
     const BG = RQ.badges, st = BG.load(saveMap.badges(loadJSON(BADGE_KEY, null))), recs = loadJSON(RECORD_KEY, []);
     const p = BG.progress(st, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
     const wrap = el('div', 'select collection badges');
-    wrap.appendChild(el('h2', null, `${t('badge.title')}　${t('badge.count', { got: Object.keys(st.got).length, all: BG.BADGES.length })}`));
+    const hidden = city ? ['legend', 'trial', 'race3', 'ftpUp', ...(city.tour ? [] : ['island'])] : [];
+    const available = BG.BADGES.filter(b => city ? !hidden.includes(b.id) : !b.id.startsWith('hunt'));
+    const count = t('badge.count', { got: available.filter(b => st.got[b.id]).length, all: available.length });
+    if (!city) wrap.appendChild(el('h2', null, t('badge.title') + ' ' + count));
+    if (city) {
+      const book = el('div', 'win col-hero'), grid = el('div', 'monster-grid');
+      const won = st.c.monsters;
+      const back = el('button', '', t('ui.back'));
+      back.onclick = showSelect;
+      const tabs = el('div', 'mt-nav book-tabs');
+      const collection = el('button', '', t('hunt.tab') + ' ' + won.length + '/' + city.roster.length);
+      const medals = el('button', '', t('badge.title') + ' ' + count);
+      const select = showBook => {
+        book.hidden = !showBook;
+        collection.setAttribute('aria-pressed', showBook);
+        medals.setAttribute('aria-pressed', !showBook);
+        wrap.scrollTop = 0;
+      };
+      collection.onclick = () => select(true);
+      medals.onclick = () => select(false);
+      tabs.append(back, collection, medals);
+      book.append(el('p', '', t('hunt.help')), grid);
+      wrap.append(tabs, book);
+      select(true);
+      for (const m of city.roster) {
+        const card = el('div', won.includes(m.id) ? 'caught' : '');
+        const img = el('img'); img.alt = ''; U.setSprite(img, m.id);
+        const rank = m.kind === 'boss' ? '♛ ' : m.kind === 'elite' ? '⚔ ' : '';
+        card.append(img, el('span', '', (won.includes(m.id) ? '✓ ' : '') + rank + m.n));
+        grid.append(card);
+      }
+    }
     for (const g of BG.GROUPS) {
       const sec = el('div', 'win col-hero'), row = el('div', 'col-items');
       sec.appendChild(el('div', 'col-name', t('badge.g.' + g)));
-      for (const b of BG.BADGES.filter(x => x.g === g)) {
+      for (const b of available.filter(x => x.g === g)) {
         const got = st.got[b.id], card = el('div', 'col-item' + (got ? '' : ' locked'));
         card.appendChild(el('div', 'col-pic', b.sym));
         card.appendChild(el('div', 'col-n', t('badge.' + b.id)));
@@ -731,7 +768,7 @@ function boot() {
   // o.host：走っている途中にコースを替える窓（openCourseSwitch）。画面は替えず、host に同じカード・回り方・ページを出し、o.onPick(courseId, side)・o.onBack()
   function cityMenu(host, page, options = {}) {
     RQ.montrealMenu({
-      host, page, settings, minutes: minutesRow,
+      host, page, settings, minutes: minutesRow, badges: showBadges,
       save: () => saveJSON(SETTINGS_KEY, settings),
       back: options.onBack,
       start: options.onPick || ((id, side) => askTrainer(() => startRide(id, side)))
@@ -1273,14 +1310,15 @@ function boot() {
   // 勲章（2026-10-24）に使う、旅1つぶんのこと
   function questFacts(st, ups, cleared, heroId) {
     const bt = st.battles || [];
-    return { quest: true, questDone: !!cleared, heroes: [heroId], crits: st.crits || 0, stars: st.battleStars || 0,
+    const monsters = bt.filter(b => b.defeated && !b.skipped).flatMap(b => b.foes).filter(id => D.ENEMIES[id]?.sprite);
+    return { monsters, quest: true, questDone: !!cleared, heroes: [heroId], crits: st.crits || 0, stars: st.battleStars || 0,
       bossWins: bt.filter(b => b.kind === 'boss' && b.defeated).length, eliteWins: bt.filter(b => b.kind === 'elite' && b.defeated).length,
       perfect: !!cleared && (st.drums || 0) > 0 && (st.battleStars || 0) >= st.drums && !st.skipped, legend: (ups || []).some(u => u.legend) };
   }
   function mergeFacts(list) {
-    const f = { heroes: [] };
+    const f = { heroes: [], monsters: [] };
     for (const x of list) for (const [k, v] of Object.entries(x)) {
-      if (k === 'heroes') f.heroes.push(...v); else if (typeof v === 'number') f[k] = (f[k] || 0) + v; else f[k] = f[k] || v;
+      if (k === 'heroes' || k === 'monsters') f[k].push(...v); else if (typeof v === 'number') f[k] = (f[k] || 0) + v; else f[k] = f[k] || v;
     }
     return f;
   }
@@ -1323,9 +1361,19 @@ function boot() {
     });
   }
   // B：今いる所と向きのまま、新しい旅をはじめから（コース選び・右回り／左回りは出さない）。記録・写真・その日の走りはそのまま続ける
+  function beginQuest(heroId, minutes, start) {
+    let encounter;
+    if (city) {
+      const won = RQ.badges.load(loadJSON(BADGE_KEY, null)).c.monsters;
+      const recent = outing.parts.flatMap(p => p.facts?.monsters || []);
+      encounter = city.hunt([...won, ...recent], net.roads[start.road]);
+    }
+    run = C.createRun({ heroId, minutes, encounter, prog: heroProg(heroId), talkLog, cont: true, areaNow: areaNow(start) });
+    run.mark = mark();
+  }
   function startQuestHere(heroId, minutes, start, current = null) {
     if (city && !current) return;
-    run = C.createRun({ heroId, minutes, encounter: city?.encounter, prog: heroProg(heroId), talkLog, cont: true, areaNow: areaNow(start) }); run.mark = mark();   // 続けて走る旅：話の記録は同じもの（同じセリフをくり返さない）
+    beginQuest(heroId, minutes, start);
     const st = start || (world && (e => ({ road: e.road, s: e.s, dir: e.dir }))(world.extras())) || RQ.roadnet.courseStart(net, courseOf(settings.courseId), 'right');
     swap(null); endWorld();
     world = RQ.world.create(screen, { net, start: st, current, heroId, dots: dotsNow(), ghosts: [], encounters: city ? null : RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
@@ -1360,7 +1408,7 @@ function boot() {
     const min = rec ? Math.round(rec.samples.length / 60) : 0, names = P.map(label).join('・');
     showReport({
       hero: (lastQ || {}).heroId || outing.hero, cleared, course: outing.course, ghost: outing.ghost, levelUp: quests.some(p => p.ups.length), feel: quests.length > 0,
-      facts: mergeFacts([...quests.map(p => p.facts || {}), ...P.filter(p => p.kind === 'trial').map(p => p.facts), ...P.filter(p => p.kind === 'ride').map(p => ({ islandLoop: p.course.id === 'around' && p.km * 1000 >= p.course.dist }))]),
+      facts: mergeFacts([...quests.map(p => p.facts || {}), ...P.filter(p => p.kind === 'trial').map(p => p.facts), ...P.filter(p => p.kind === 'ride').map(p => ({ islandLoop: (p.course.id === 'around' || p.course.id === 'tour') && p.km * 1000 >= p.course.dist }))]),
       story: { kind: 'outing', hero: lastQ ? heroFacts(lastQ.heroId) : null, cleared: !!cleared, ...questStory({ battles: quests.flatMap(p => p.battles || []), wins: quests.reduce((a, p) => a + p.wins, 0), fled: quests.reduce((a, p) => a + p.fled, 0), stars: quests.reduce((a, p) => a + p.stars, 0) }, quests.flatMap(p => p.ups)), score: quests.length ? quests.reduce((a, p) => a + p.score, 0) : null,
         trial: trialP && trialP.ftp ? { ftp: trialP.ftp, prev: trialP.prevFtp } : null },
       title: t('out.title', { names }),
@@ -1822,8 +1870,10 @@ function boot() {
   Object.defineProperty(window.__rq, 'ghosts', { get: () => (world && world.ghostsNow && world.ghostsNow()) || (view && view.ghostsNow && view.ghostsNow()) || [] });   // テスト用：いまのゴーストの出方
   // Only discard a successfully decoded short ride. Leave unreadable data intact.
   const pending = LS && RES.load(LS);
-  if (city ? !city.tour && pending?.run?.encounter?.id === city.encounter.id && !pending.positionReset &&
-      pending.ghost?.course === 'old-port' && pending.outing?.parts?.[0]?.kind === 'ride' &&
+  if (city ? pending?.run?.encounter && !pending.positionReset &&
+      ((!city.tour && pending.run.encounter.id === city.encounter.id) ||
+       city.roster.some(m => m.id === pending.run.encounter.id && m.id === pending.run.encounter.foe)) &&
+      courseOf(pending.ghost?.course) && pending.outing?.parts?.[0]?.kind === 'ride' &&
       !loadJSON(RECORD_KEY, []).some(r => r.questStart === pending.rec.t0)
     : RES.worthAsking(pending)) resumeAsk = pending;
   else if (pending) RES.clear(LS);

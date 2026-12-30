@@ -76,7 +76,7 @@
       foesBox.className = 'foes' + (small ? ' trio' : '');
       const base = b.foes.findIndex(f => f.wave === w);
       ids.forEach((id, k) => {
-        const el = U.el('div', 'foe shadow'), img = U.el('img'); img.alt = ''; el.appendChild(img); foesBox.appendChild(el);
+        const el = U.el('div', 'foe shadow'), img = U.el('img'); img.alt = D.ENEMIES[id].n; el.appendChild(img); foesBox.appendChild(el);
         el.dataset.id = id;   // 飛び道具（D.ENEMIES の shot）を引くため
         U.setSprite(img, id, 'left', 0, small ? UNIT_SMALL : UNIT);   // 左向き（絵が届くまでは正面の絵）
         foeEls[base + k] = el;
@@ -89,13 +89,13 @@
     }
     let stopType = null;
     // 鬼王のセリフ（2026-10-25 ユーザー要望）：鬼王の上の吹き出しに1字ずつ。ms たったら消す。どれを使うかはキャラクターのレベルで順に替える（setup.lv）
-    const bossLine = (kind, n) => t(`boss.${kind}${((setup.lv || 1) - 1) % n + 1}`);
+    const bossLine = (kind, n) => b.foes[0].def.sprite ? t('hunt.' + kind) : t(`boss.${kind}${((setup.lv || 1) - 1) % n + 1}`);
     const bossDur = (text, least) => Math.max(least, [...text].length * 34 + 1600);   // 出しておく長さ（ms）：打ち終わって、読める間（英語は長い）
     let bossStop = null;
     function bossSay(text, ms) {
       const w = q('.boss-say'); if (!w) return;
       if (bossStop) bossStop();
-      w.hidden = false; bossStop = U.typeText(w, t('boss.say', { who: D.WORLD.boss, text }), 30);
+      w.hidden = false; bossStop = U.typeText(w, t('boss.say', { who: b.foes[0].def.n, text }), 30);
       later(() => { w.hidden = true; }, bossDur(text, ms));
     }
     // 「○○RPMで まわせ！」を出したら、そのドラムが止まるまで、ほかの文字で窓を上書きしない（2026-10-29 試走 No.16 ユーザー判断：メッセージのせいで回転数が見えなかった）
