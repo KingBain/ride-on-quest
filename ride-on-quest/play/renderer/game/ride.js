@@ -176,6 +176,18 @@
       ride.s = ride.dir > 0 ? road.len : 0; zoneStep(ride, ev);
       // 分かれ道に着いた
       const outs = outsAt(ride, ride.road, ride.dir), turn = turnNow(ride, outs), nx = outs[turn];
+      // An explicit exit onto another island route changes the remaining
+      // journey. Preserve elapsed time, distance and the current position.
+      if(ride.onBranch && ride.selected && (!ride.goal || ride.ridden-ds<ride.goal-.01)
+        && turn!==planTurn(ride,outs)){
+        const branch=ride.onBranch(nx);
+        if(branch){
+          const {seq,loop}=branch;
+          ride.plan={seq,loop,idx:new Map(seq.map((leg,i)=>[skey(leg.road,leg.dir),i]))};
+          ride.cache.clear();
+          if(ride.goal)ride.goal=ride.ridden-ds+seq.reduce((sum,leg)=>sum+net.roads[leg.road].len,0);
+        }
+      }
       ev.push({ type: 'junction', turn, from: ride.road, to: nx.road, node: nx.from, name: nx.name });
       ride.road = nx.road; ride.dir = nx.dir; ride.s = nx.dir > 0 ? 0 : net.roads[nx.road].len;
       ride.visits[nx.road]++;

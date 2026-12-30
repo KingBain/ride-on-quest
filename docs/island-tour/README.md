@@ -1,12 +1,12 @@
 # Tour de l’île
 
-From the Montréal menu choose **Tour de l’île**, then Free Ride. Choose a starting area and direction. The gold dot marks the start. Full lap uses distance and finishes back at the start. Pick a time for a shorter session with U-turns. The 5.2 km Old Port ride retains the Clock Tower quest and its original storage.
+From the Montréal menu choose **Island network**, then Free Ride, then **Tour de l’île**. Choose a starting area and direction. The gold dot marks the start. Full route uses distance and finishes back at the start. Pick a time for a shorter session with U-turns. The 5.2 km Old Port ride retains the Clock Tower quest and its original storage.
 
 ![Start at Senneville](course.png)
 
 ## Design and scope
 
-This is a stylized perimeter course. The shoreline, building placement, mountain relief, rolling grades and landmark spacing are authored for gameplay. The course is unsuitable for outdoor navigation. The river side of the road remains open for views of ships and swimming geese. Scenery follows the rideable corridor. The interior has relief on the overview, with no connecting roads to ride inland. Old Port on the lap is a compressed interpretation of the waterfront. Switch back to the pilot for the detailed local streets.
+This is a stylized perimeter course. The shoreline, building placement, mountain relief, rolling grades and landmark spacing are authored for gameplay. The course is unsuitable for outdoor navigation. The river side of the road remains open for views of ships and swimming geese. Scenery follows the rideable corridor. Ten [inland routes](../crossings) now connect to this perimeter. Old Port on the lap is a compressed interpretation of the waterfront. Switch back to the pilot for the detailed local streets.
 
 The closed spline feeds the existing road network, trainer, HUD, hero and ride clock. The road and camera use the same five-metre profile. The world builds 3D scenery around the rider and releases sections behind them. Re-entering a section reproduces its layout. All models and textures come from the project or are built from original primitives.
 

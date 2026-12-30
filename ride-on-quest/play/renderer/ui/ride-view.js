@@ -32,6 +32,11 @@
         <div class="win talk" hidden><img class="talk-face" alt=""><img class="talk-hero" alt="" hidden><div class="who"></div><div class="text"></div></div>
       </div>`;
     const q = s => screen.querySelector(s);
+    if(o.onBranch)ride.onBranch=exit=>{
+      const branch=o.onBranch(exit);
+      q('.rplate .name span').textContent=branch.name;
+      return branch;
+    };
     let v3 = null;
     try { v3 = root.RQ.view3d.create(q('.ride3d'), { net, heroId: o.heroId, dots: o.dots }); }
     catch (e) { console.warn('3D を作れなかった', e); q('.ride3d').classList.add('no3d'); U.setBg('islandMap'); }
@@ -156,8 +161,8 @@
       // 表示（勾配・標高・速さは走行データの表示に出す）
       if (race) { q('.r-dist').textContent = t('race.rankOf', { rank, total: ranks }); togo(); }
       else {
-        q('.r-dist').textContent = `${t('ride.ridden', { km: RQ.units.dist(ride.ridden / 1000, 2) })}　${nm(net.roads[ride.road].name)}　${o.goal ? RQ.units.dist((o.goal-ride.ridden)/1000,1)+' left' : overtime ? t('ride.over', { t: U.mmss(ride.clock - overtime) }) : t('ride.left', { t: U.mmss(ride.total - ride.clock) })}`;
-        q('.rplate .progress > i').style.width = `${o.goal ? 100*ride.ridden/o.goal : overtime ? 100 : ride.clock / ride.total * 100}%`;
+        q('.r-dist').textContent = `${t('ride.ridden', { km: RQ.units.dist(ride.ridden / 1000, 2) })}　${nm(net.roads[ride.road].toward?.[ride.dir>0?'b':'a']||net.roads[ride.road].name)}　${ride.goal ? RQ.units.dist((ride.goal-ride.ridden)/1000,1)+' left' : overtime ? t('ride.over', { t: U.mmss(ride.clock - overtime) }) : t('ride.left', { t: U.mmss(ride.total - ride.clock) })}`;
+        q('.rplate .progress > i').style.width = `${ride.goal ? 100*ride.ridden/ride.goal : overtime ? 100 : ride.clock / ride.total * 100}%`;
       }
       turn.update(!race && ride.approached && !RD.inTunnel(ride) ? RD.choice(ride) : null);
       still = moving ? 0 : still + dt; q('.idle').hidden = still < 3;
@@ -180,6 +185,7 @@
       // 走っている途中でコースを替える（2026-11-07）：新しいコースの始めへ。走った距離・時間・ERG はそのまま。前のコースのゴーストは外す
       jump(start, plan, name) {
         if (race) return false;
+        if(ride.goal&&o.onBranch)ride.goal=ride.ridden+plan.seq.reduce((sum,leg)=>sum+net.roads[leg.road].len,0);
         RD.relocate(ride, start, plan); if (side) side.clear();
         if (o.ghosts && o.ghosts.length) { o.ghosts = []; gframe = []; if (v3 && v3.updateGhosts) v3.updateGhosts([], ride.clock); }
         if (v3 && v3.jump) v3.jump();

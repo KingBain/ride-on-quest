@@ -1,3 +1,4 @@
+import {addCrossings,relief} from './crossings.mjs';
 // Authored game coordinates (west longitude, north latitude, district, land use).
 // The rounded shoreline and rolling elevations are fictional, not GPS directions.
 export const coast=[
@@ -52,6 +53,19 @@ function curve(i,t){
   return b.map((v,k)=>v+bend*(k?-dr:dc)/span+.5*t*(c[k]-a[k]+t*(2*a[k]-5*v+4*c[k]-d[k]+t*(3*(v-c[k])+d[k]-a[k]))));
 }
 const height=(x,z)=>Math.round(2400+330*Math.sin(x/570)+260*Math.sin(z/360)+110*Math.sin((x+z)/165));
+function sample(pts,elevation){
+    const offsets=[0];
+    for(let j=1;j<pts.length;j++)offsets.push(offsets[j-1]+cell*Math.hypot(...pts[j].map((v,k)=>v-pts[j-1][k])));
+    const len=offsets.at(-1),n=Math.round(len/5);
+    let seg=1;
+    return Array.from({length:n+1},(_,j)=>{
+      const distance=len*(j/n);
+      while(offsets[seg]<distance)seg++;
+      const t=(distance-offsets[seg-1])/(offsets[seg]-offsets[seg-1]);
+      const [r,c]=pts[seg-1].map((v,k)=>v+(pts[seg][k]-v)*t);
+      return elevation(c*cell,r*cell,j/n);
+    });
+}
 export function createIsland(RN){
   const nodes={},places={},edges=[],profile={scale:1,spacingMetres:5,verticalDatum:'EPSG:5713'};
   for(const [i,[,,name]] of coast.entries()){
@@ -59,17 +73,7 @@ export function createIsland(RN){
     nodes[a]=places[name]=knots[i];
     const pts=Array.from({length:320},(_,j)=>curve(i,j/320));
     pts.push(knots[wrap(i+1)]);
-    const offsets=[0];
-    for(let j=1;j<pts.length;j++)offsets.push(offsets[j-1]+cell*Math.hypot(...pts[j].map((v,k)=>v-pts[j-1][k])));
-    const len=offsets.at(-1),n=Math.round(len/5);
-    let seg=1;
-    const profileCm=Array.from({length:n+1},(_,j)=>{
-      const distance=len*(j/n);
-      while(offsets[seg]<distance)seg++;
-      const t=(distance-offsets[seg-1])/(offsets[seg]-offsets[seg-1]);
-      const [r,c]=pts[seg-1].map((v,k)=>v+(pts[seg][k]-v)*t);
-      return height(c*cell,r*cell);
-    });
+    const profileCm=sample(pts,height);
     edges.push({id:'coast-'+i,name,a,b,pts,profileCm});
   }
   // Rasterise the closed curve for the area classifier and overview. Use
@@ -83,18 +87,30 @@ export function createIsland(RN){
     const row=new Uint8Array(cols);
     line.sort((a,b)=>a-b);
     for(let i=0;i<line.length;i+=2)for(let c=Math.ceil(line[i]);c<line[i+1];c++){
-      const mountain=196*Math.exp(-(((c-1250)/75)**2+((r-915)/54)**2));
+      const mountain=relief(r,c);
       row[c]=Math.round(height(c*cell,r*cell)/100+mountain);
     }
     return row;
   });
   const island={...bounds,elev};
+  const routes=addCrossings(nodes,places,edges,sample,height);
   const roads={nodes,edges,profile},net=RN.build(roads,island,places);
+  const labels=new Map(Object.entries(places).map(([name,p])=>[p,name]));
+  net.roads.forEach((r,i)=>{
+    r.kind=edges[i].kind;r.route=edges[i].route;
+    r.toward={a:labels.get(nodes[r.a]),b:labels.get(nodes[r.b])};
+  });
   const course={id:'tour',name:'Tour de l’île',level:'Montréal',desc:'Vieux-Port · Ouest · Rivière des Prairies · Est',
-    start:'shore-0',end:'shore-0',loop:true,cw:true,roads:edges.map(e=>e.id),directions:edges.map(()=>1),
-    dist:net.roads.reduce((s,r)=>s+r.len,0),up:Math.round(net.roads.reduce((s,r)=>s+r.up,0)),
-    maxGrade:Math.max(...net.roads.map(r=>r.maxGrade))};
-  const map={worldId:'montreal',revision:'tour-'+net.version,island,places,roads,courses:[course],
+    start:'shore-0',end:'shore-0',loop:true,cw:true,roads:edges.slice(0,coast.length).map(e=>e.id),directions:coast.map(()=>1)};
+  const courses=[course,...routes];
+  for(const c of courses){
+    const legs=c.roads.map(k=>net.roads[net.byName.get(k)]);
+    c.dist=legs.reduce((s,r)=>s+r.len,0);
+    c.up=Math.round(legs.reduce((s,r)=>s+r.up,0));
+    c.down=Math.round(legs.reduce((s,r)=>s+r.down,0));
+    c.maxGrade=Math.max(...legs.map(r=>r.maxGrade));
+  }
+  const map={worldId:'montreal',revision:'tour-'+net.version,island,places,roads,courses,
     roles:{default:course.id},trialStarts:[],features:{},landmarks:[]};
   return {map,net};
 }
@@ -106,34 +122,45 @@ export function ribbon(net){
   const key=(x,z)=>Math.floor(x/128)+512*Math.floor(z/128);
   for(const road of net.roads){
     const start=points.length,n=road.grid.length-1,count=Math.ceil(n/24);
-    for(let j=0;j<n;j++){
+    for(let j=0;j<=n;j++){
       const [r,c]=road.grid[j],x=c*cell,z=r*cell,k=key(x,z);
-      if(!bins.has(k))bins.set(k,[]);
-      bins.get(k).push(points.length);
-      points.push({x,z,y:road.points[j][2]});
+      if(j<n){
+        if(!bins.has(k))bins.set(k,[]);
+        bins.get(k).push(points.length);
+      }
+      const [r0,c0]=road.grid[Math.max(0,j-1)],[r1,c1]=road.grid[Math.min(n,j+1)];
+      const angle=Math.atan2(r0-r1,c1-c0);
+      points.push({x,z,y:road.points[j][2],angle,nx:Math.sin(angle),nz:Math.cos(angle),
+        road:road.id,margin:Math.min(j,n-j)*5});
     }
     for(let j=0;j<count;j++){
       const from=start+Math.round(j*n/count),to=start+Math.round((j+1)*n/count);
-      tiles.push({from,to,centre:points[(from+to)>>1],district:road.id,index:j,kind:coast[road.id][3]});
+      tiles.push({from,to,centre:points[(from+to)>>1],district:road.id,index:j,count,
+        kind:road.kind||coast[road.id][3],inland:!!road.kind,route:road.route,name:road.name});
     }
   }
-  const at=i=>points[(i+points.length)%points.length];
-  points.forEach((p,i)=>{
-    const a=at(i-1),b=at(i+1);
-    p.angle=Math.atan2(a.z-b.z,b.x-a.x);
-    p.nx=Math.sin(p.angle);p.nz=Math.cos(p.angle);
-  });
-  function groundAt(x,z){
+  const at=i=>points[i];
+  // Keep a continuous cross-section on the ring. Inland branches have their
+  // own normal at each end and never make a strip to the next unrelated road.
+  const ring=tiles.filter(t=>!t.inland);
+  for(const [i,tile] of ring.entries()){
+    if(tile.index!==0)continue;
+    const prev=at(ring[(i+ring.length-1)%ring.length].to),p=at(tile.from);
+    const angle=Math.atan2(prev.nx+p.nx,prev.nz+p.nz);
+    for(const q of [prev,p])Object.assign(q,{angle,nx:Math.sin(angle),nz:Math.cos(angle)});
+  }
+  function nearest(x,z,exclude=-1){
     let best=Infinity,y=0;
     for(let r=-1;r<=1;r++)for(let c=-1;c<=1;c++){
       for(const i of bins.get(key(x,z)+512*r+c)||[]){
         const a=at(i),b=at(i+1),dx=b.x-a.x,dz=b.z-a.z;
+        if(a.road===exclude)continue;
         const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));
         const d=(x-a.x-t*dx)**2+(z-a.z-t*dz)**2;
         if(d<best){best=d;y=a.y+t*(b.y-a.y);}
       }
     }
-    return y;
+    return {y,distance:Math.sqrt(best)};
   }
-  return {tiles,at,groundAt};
+  return {tiles,at,nearest,groundAt:(x,z)=>nearest(x,z).y};
 }

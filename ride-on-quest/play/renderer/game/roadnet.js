@@ -202,7 +202,7 @@
     const options = node.ends.filter(e => e.road !== roadIdx).map(e => {
       const r = net.roads[e.road], d = e.end === 'a' ? 1 : -1, v = headingOut(r, d);
       const ang = Math.atan2(vin[0] * v[1] - vin[1] * v[0], vin[0] * v[0] + vin[1] * v[1]);
-      return { road: r.id, dir: d, name: r.name, from: node.name, to: d > 0 ? r.b : r.a, ang };
+      return { road: r.id, dir: d, name: r.toward?.[d>0?'b':'a'] || r.name, from: node.name, to: d > 0 ? r.b : r.a, ang };
     }).sort((x, y) => y.ang - x.ang || String(net.roads[x.road].key).localeCompare(String(net.roads[y.road].key)));
     if (!options.length) {
       options.push({ road: roadIdx, dir: -dir, name: road.name, from: node.name,

@@ -1115,3 +1115,9 @@ body:has(.end-choice) .turn { bottom: 2%; }
   position: absolute; bottom: 100%; background: #161725ed; padding: 3px 9px;
   color: white; font: 600 clamp(12px, 2.3cqh, 18px) system-ui, sans-serif;
 }
+
+.island-network .course-side .course-cards {grid-template-columns:1fr;grid-template-rows:1fr}
+.island-network .course-pages {width:100%;justify-content:flex-start}
+.island-network select.min {background:#132637;color:#fff;border:1px solid #e1bc80;max-width:100%}
+.island-network .course-pages select {width:100%;text-align:left}
+.island-network .course-start select[hidden] {display:none}

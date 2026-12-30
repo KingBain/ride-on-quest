@@ -1,3 +1,4 @@
+import {neighbourhood,clearJunction} from './neighbourhoods.mjs';
 import {feature} from './tour-features.mjs';
 import {coast} from './island.mjs';
 import {random,planBlock,buildBlock} from './facades/kit.mjs';
@@ -14,6 +15,10 @@ const landmarks=['wheel','market','basilica','clock'];
 // A continuous road section has a shared cross section at both ends. Positive
 // offsets face inland when travelling clockwise, regardless of rider direction.
 export function populateTile(tile,path){
+  const items=tile.inland?neighbourhood(tile,path):shoreTile(tile,path);
+  return clearJunction(tile,path,items);
+}
+function shoreTile(tile,path){
   const {from,to,kind,district,index}=tile,rng=random('tour-'+from);
   const urban=['city','quay','port'].includes(kind),wood=kind==='forest',green=wood||kind==='park';
   const houses=[],plants=[],props=[],boats=[],pools=[],flights=[],icons=[];
@@ -78,7 +83,13 @@ function surface(T,tile,path,season){
   const grass={spring:0x98bb61,summer:0x77a157,autumn:0xb4954e,winter:0xe2eaed}[season];
   const bank=['quay','port'].includes(tile.kind)?0xc9b291:grass;
   // [edge, height, colour of strip ending here]
-  const bands=[[-340,-1],[-86,-1,0x31799a],[-35,-1,0x3588a2],[-15,-1,0x469fae],
+  const urban=['arts','downtown','market','brick','industry'].includes(tile.kind);
+  const verge=urban?0xb9aea0:grass;
+  const left=tile.kind==='canal'?[[-320,0],[-44,0,grass],[-39,-1,0xb49268],[-14,-1,0x368197],[-12,0,0xb49268]]:
+    [[-320,0],[-60,0,grass],[-34,0,verge],[-12,0,verge]];
+  const bands=tile.inland?[...left,[-6,0,verge],[-3.85,0,0xd4c9b9],[-3.66,0,0xfff1ce],
+    [-.09,0,0x596471],[.09,0,0xffbf55],[3.66,0,0x596471],[3.85,0,0xfff1ce],
+    [6,0,0xd4c9b9],[12,0,verge],[34,0,verge],[60,0,grass],[320,0,grass]]:[[-340,-1],[-86,-1,0x31799a],[-35,-1,0x3588a2],[-15,-1,0x469fae],
     [-12,0,0xd8bf85],[-6,0,bank],[-3.8,0,0xd6c9af],[-3.6,0,0xfff1ce],
     [-.09,0,0x68787b],[.09,0,0xffca63],[3.6,0,0x68787b],[3.8,0,0xfff1ce],
     [6,0,0xd6c9af],[11,0,grass],[34,0,bank],[45,0,grass],[50,0,0x788183],[320,0,grass]];
@@ -87,7 +98,12 @@ function surface(T,tile,path,season){
       const base=pos.length/3;
       tone.set(bands[j][2]).multiplyScalar(1+.045*Math.sin(i*12+j));
       for(const p of [path.at(i),path.at(i+1)])for(const [d,h] of [bands[j-1],bands[j]]){
-        pos.push(p.x+p.nx*d,p.y+h,p.z+p.nz*d);col.push(tone.r,tone.g,tone.b);
+        // Taper shoulders at a branch and drop the outer verge below the
+        // neighbouring road. Keep water on the shoreline side of the ring.
+        const width=tile.inland?Math.min(Math.abs(d),4.1+p.margin*1.45)*Math.sign(d):d;
+        const setback=Math.max(0,Math.abs(width)-3.7);
+        const drop=(tile.inland||d>0)&&p.margin<500?setback*.016*Math.min(1,(500-p.margin)/100):0;
+        pos.push(p.x+p.nx*width,p.y+h-drop,p.z+p.nz*width);col.push(tone.r,tone.g,tone.b);
       }
       indices.push(base,base+1,base+2,base+2,base+1,base+3);
     }
@@ -114,10 +130,12 @@ export function mountTour(T,parent,path,atlas,env){
   const texture=atlas.clone();
   texture.encoding=T.sRGBEncoding;texture.magFilter=T.NearestFilter;
   const walls=new T.MeshLambertMaterial({map:texture});
-  const prototypes=Array.from({length:12},(_,i)=>{
+  const prototypes=Array.from({length:16},(_,i)=>{
     const [b]=planBlock('island-'+i,1);
     Object.assign(b,{x:-5,width:10,stairs:i%3===1,wall:['brick','limestone','ochre'][i%3],
       floors:i<6?1+i%2:3+i%4,shop:i>=6,roof:i>=6?'flat':b.roof});
+    if(i===12||i===13)Object.assign(b,{stairs:true,wall:'brick',floors:2,shop:false,roof:'flat'});
+    if(i>=14)Object.assign(b,{floors:i===14?10:8,wall:'limestone',roof:'flat',stairs:false});
     const geometry=buildBlock(T,[b],i<6);
     shared.add(geometry);
     return geometry;
@@ -146,7 +164,7 @@ export function mountTour(T,parent,path,atlas,env){
     const extras=[];
     for(const b of layout.boats){
       const parts=batch(T),big=b.kind==='cargo',ferry=b.kind==='ferry';
-      vessel(T,parts,()=>-1,[big?56:26,0,b.kind,big?61:ferry?26:14,big?14:ferry?8:4,-1]);
+      vessel(T,parts,()=>-1,[b.canal?12:big?56:26,0,b.kind,big?61:ferry?26:14,big?14:ferry?8:4,-1]);
       const mesh=parts.finish();mesh.rotation.y=b.angle+Math.PI/2;
       mesh.position.set(b.x,b.y,b.z);group.add(mesh);extras.push(mesh);
     }
