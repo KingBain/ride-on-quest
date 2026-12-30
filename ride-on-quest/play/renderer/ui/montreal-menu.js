@@ -312,13 +312,27 @@
       if (reverse) labels.reverse();
       canvas.setAttribute('aria-label', course.name + ' · ' + labels.join(' → '));
       const end = course.loop ? [x,y] : xy(RQ.mapData.roads.nodes[reverse ? course.start : course.end]);
-      const points = path.flat();
+      // Start the loop at the chosen district before measuring along the road.
+      const first = course.loop && tour ? roads[courses.indexOf(course)].indexOf(area) : 0;
+      const points = path.slice(first).concat(path.slice(0,first)).flat();
       if (reverse) points.reverse();
-      let last = points[0];
-      for (const p of points) {
-        const dx=p[0]-last[0], dy=p[1]-last[1];
-        if (Math.hypot(dx,dy)<16) continue;
-        last = p;
+      const distance = [0];
+      for (let i=1;i<points.length;i++) {
+        distance.push(distance[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
+      }
+      const length = distance.at(-1);
+      function at(d) {
+        const i = distance.findIndex(v => v >= d);
+        if (i <= 0) return i === 0 ? points[0] : points.at(-1);
+        const t = (d-distance[i-1])/(distance[i]-distance[i-1]);
+        return points[i].map((v,k) => points[i-1][k]*(1-t)+v*t);
+      }
+      const gap = course.loop ? Math.min(16,length/4) : 0;
+      const count = Math.max(1,Math.floor((length-2*gap)/16));
+      for (let i=0;i<count;i++) {
+        const d = gap+(i+.5)*(length-2*gap)/count;
+        const p = at(d), before = at(d-2), after = at(d+2);
+        const dx=after[0]-before[0], dy=after[1]-before[1];
         g.save();
         g.translate(...p); g.rotate(Math.atan2(dy,dx));
         g.beginPath(); g.moveTo(-3,-3); g.lineTo(2,0); g.lineTo(-3,3);
@@ -326,23 +340,21 @@
         g.lineWidth=1.5; g.strokeStyle='#fff9b0'; g.stroke();
         g.restore();
       }
-      const margin = rider >= 0 ? 13 : 0;
-      // Keep both flags on the canvas at the western and eastern tips.
-      const markerX = Math.max(15+margin,Math.min(w-15-margin,x));
-      if (margin) {
-        box(markerX-margin,y-1,margin*2,3,'#211831');
-        box(markerX-margin,y,margin*2,1,'#fff6c5');
-      }
-      if (course.loop) flag(markerX-margin,y,true,true);
-      else flag(...end,true,end[0]>w-16);
-      flag(markerX+margin,y,false,false);
+      const startPin = course.loop ? at(gap) : [x,y];
+      const finishPin = course.loop ? at(length-gap) : end;
       if (rider >= 0 && sheet.naturalWidth) {
         const sw = sheet.naturalWidth / 4;
+        const riderX = course.loop ? x : Math.max(10,Math.min(w-10,x+(startPin[0]<at(12)[0] ? 10 : -10)));
+        const riderY = y < 20 ? y+20 : y;
         g.imageSmoothingEnabled = false;
-        g.save(); g.fillStyle="#251d43"; g.beginPath(); g.arc(markerX,y-10,11,0,Math.PI*2); g.fill(); g.restore();
+        g.save(); g.fillStyle="#251d43"; g.beginPath(); g.arc(riderX,riderY-11,8,0,Math.PI*2); g.fill(); g.restore();
         g.drawImage(sheet,rider*sw,0,sw,sheet.naturalHeight,
-          Math.round(markerX)-14,Math.round(y)-20,28,24);
+          Math.round(riderX)-10,Math.round(riderY)-20,20,17);
       }
+      // Face the banners away from the rider, keeping the poles on the road.
+      const left = (pin,other) => pin[0]>w-16 || (pin[0]>=16 && pin[0]<other[0]);
+      flag(...finishPin,true,left(finishPin,startPin));
+      flag(...startPin,false,left(startPin,course.loop ? finishPin : at(12)));
     }
     return paint;
   }
