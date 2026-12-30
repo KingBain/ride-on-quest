@@ -278,7 +278,7 @@ function boot() {
   // 戦闘をスキップ（2026-10-23 ユーザー要望）：旅の戦闘の間だけ。残りの連戦ごと終わらせ、敵は逃げていく（星・点数は入らない。course.js の finishBattle）
   const skipBtn = el('button', 'win topbtn skip-battle');
   skipBtn.hidden = true; skipBtn.dataset.i18n = 'bt.skip'; skipBtn.textContent = t('bt.skip');
-  skipBtn.onclick = () => { if (run && view && view.kind === 'battle' && view.skip) view.skip(); skipBtn.blur(); };
+  skipBtn.onclick = () => { if (view?.kind === 'battle' && view.skip) view.skip(); skipBtn.blur(); };
   rideActs.appendChild(skipBtn);
   function stepFtp(d) {
     const el = $('#ftp'), n = Math.max(+el.min || 50, Math.min(+el.max || 500, U.ftp() + d * FTP_STEP));
@@ -454,7 +454,7 @@ function boot() {
   // 指で押す画面（キーボードが無い）では、キーの文（Esc・E キー）を出さない（2026-11-12 売る前の見直し B8）
   function touchOnly() { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); }
   function setPaused(p) {
-    if (portQuest) portQuest.hidden = !rideS && !(run?.done && freeSeg);
+    refreshHuntControls();
     paused = p && !!(run || trialOn || rideS);
     $('#pause').hidden = !paused;
     $('#pause .hint').textContent = t(touchOnly() ? 'pause.hintTouch' : 'pause.hint');
@@ -465,6 +465,17 @@ function boot() {
     RQ.music.pause(paused);   // 一時停止のあいだは、曲も止める
   }
   const portQuest = city && el('button', '', t('hunt.start'));
+  const noMonsters = RQ.monsterToggle(settings, () => {
+    saveJSON(SETTINGS_KEY, settings);
+    if (settings.noMonsters && rideS) view?.skip?.();
+    refreshHuntControls();
+  });
+  function refreshHuntControls() {
+    noMonsters.hidden = !rideS || !!rideS.race;
+    noMonsters.refresh();
+    if (portQuest) portQuest.hidden = settings.noMonsters || view?.kind === 'battle' || (!rideS && !(run?.done && freeSeg));
+  }
+  $('#b-resume').after(noMonsters);
   if (portQuest) {
     portQuest.id = 'port-quest';
     $('#b-resume').after(portQuest);
@@ -742,7 +753,7 @@ function boot() {
     const p = BG.progress(st, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
     const wrap = el('div', 'select collection badges');
     const hidden = city ? ['legend', 'trial', 'race3', 'ftpUp', ...(city.tour ? [] : ['island'])] : [];
-    const available = BG.BADGES.filter(b => city ? !hidden.includes(b.id) : !b.id.startsWith('hunt'));
+    const available = BG.BADGES.filter(b => !hidden.includes(b.id));
     const count = t('badge.count', { got: available.filter(b => st.got[b.id]).length, all: available.length });
     if (!city) wrap.appendChild(el('h2', null, t('badge.title') + ' ' + count));
     if (city) {
@@ -842,10 +853,11 @@ function boot() {
     const sideRow = el('div', 'minutes course-start');
     for (const [id, cls] of [['right', 'r'], ['left', 'l']]) {
       const b = el('button', 'min side-btn ' + cls + (id === side ? ' on' : ''));
-      b.onclick = () => { side = id; settings.courseSide = id; saveJSON(SETTINGS_KEY, settings); sideRow.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      b.onclick = () => { side = id; settings.courseSide = id; saveJSON(SETTINGS_KEY, settings); sideRow.querySelectorAll('.side-btn').forEach(x => x.classList.toggle('on', x === b));
       };
       sideRow.appendChild(b);
     }
+    if (!quest && !inWin) sideRow.append(RQ.huntOptions(settings, () => saveJSON(SETTINGS_KEY, settings)));
     wrap.appendChild(sideRow);
     // 左に島の地図（ドット絵）。選んだコースの道を重ねる。右に「1 2 3」のページと、そのページのコースのカード（スクロールさせない）
     const body = el('div', 'course-body'), mapCv = el('canvas', 'win course-map pixel'), sideCol = el('div', 'course-side');
@@ -1133,6 +1145,46 @@ function boot() {
     view = { kind: 'raceResult', win: rank <= 3, tick() { TR.setGrade(0); } };   // 結果のジングル：3位以内とそれ以外（renderer/audio/recordings.js の SCENES.raceEnd）
   }
 
+  function freeRideEvents(rs, hunt) {
+    const due = C.rideHunts(settings.huntFrequency);
+    const announced = new Set();
+    const records = loadJSON(RECORD_KEY, []);
+    let nextCheck = 15;
+    rs.facts = { freeRide: true, monsters: [] };
+    return {
+      hunt(ride, speed) {
+        if (!due(ride, speed, !settings.noMonsters && S.power > 0)) return null;
+        const won = RQ.badges.load(loadJSON(BADGE_KEY, null)).c.monsters;
+        const encounter = hunt([...won, ...rs.facts.monsters], net.roads[ride.road]);
+        const duel = C.createRun({heroId: rs.heroId, minutes: rs.minutes, encounter, prog: heroProg(rs.heroId)});
+        C.skipField(duel); // The rider has already warmed up on the road.
+        return {
+          setup: C.battleSetup(duel),
+          finish(result) {
+            C.finishBattle(duel, result);
+            if (result.skipped) return;
+            const {monsters, crits, stars, bossWins, eliteWins} = questFacts(duel.stats, [], true, rs.heroId);
+            rs.facts = mergeFacts([rs.facts, {monsters, crits, stars, bossWins, eliteWins}]);
+            nextCheck = 0;
+          }
+        };
+      },
+      medal() {
+        const sec = rec.samples.length;
+        if (sec < nextCheck) return;
+        nextCheck = sec + 15;
+        // Preview against saved totals. Only the final report commits this ride.
+        const current = {day: RQ.habit.dayKey(rec.date), min: Math.round(sec / 60), km: (rec.dist / 1000).toFixed(1)};
+        const fresh = badgesAfter(rs, {sec}, [current, ...records], {}, true)
+          .filter(id => !announced.has(id));
+        if (!fresh.length) return;
+        fresh.forEach(id => announced.add(id));
+        RQ.sfx.play('levelup');
+        return '★ ' + fresh.map(id => t('badge.' + id)).join(' · ');
+      }
+    };
+  }
+
   async function startRide(courseId, side = 'right') {
     if (city && (rideS || !courseOf(courseId) || !['right','left'].includes(side))) return;
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
@@ -1148,13 +1200,14 @@ function boot() {
       outing.course=next.id;outing.ghost={course:next.id,side};
       return {name:next.name,loop,seq:loop?seq.slice(i).concat(seq.slice(0,i)):seq.slice(i)};
     }
+    const {hunt} = city || (await import('./game/monsters.mjs')).installHunts(D, I18N.lang === 'fr');
     const start=RQ.roadnet.courseStart(net,course,side),{ghosts,oncoming}=await pickGhosts(course,side,start,settings.minutes);
     leaveRun();
     rideS = { course, side, heroId: settings.rideHero, minutes: settings.minutes };
     rec = newRec(); photo = newPhoto('ride', course.name); rideS.mark = mark();
     outing = { parts: [], ghost: { course: course.id, side }, hero: settings.rideHero, course: course.id }; newOutingTalks();
     swap(RQ.views.ride(screen, { net, start, plan: RQ.roadnet.coursePlan(net, course, side), ghosts, encounters: city ? null : RQ.encounters.create({ net, ghosts, oncoming, seed: (Date.now() % 2147483647) | 0 }), talkLog: city ? null : talkLog, name: course.name, heroId: rideS.heroId, cyclist: city ? settings.cyclist : null, onBranch: city?.tour?followExit:null, goal: city?.tour && settings.fullLap!==false ? course.dist : null, minutes: rideS.minutes, effect: settings.effect / 100, mode: settings.rideMode, ergPct: settings.ergPct, dots: dotsNow() },
-      { onEnd: r => finishRide(true, r), onErg: pct => { settings.ergPct = pct; saveJSON(SETTINGS_KEY, settings); },
+      { events: freeRideEvents(rideS, hunt), onEnd: r => finishRide(true, r), onErg: pct => { settings.ergPct = pct; saveJSON(SETTINGS_KEY, settings); },
         // 選んだ時間を走りきった：止めずに「これで終わる／続けて走る（A 自由に走る／B 旅に出る）」を選ぶ（2026-10-22 ユーザー判断。design.md §4.14）
         onTimeUp: city ? null : () => { const rs = rideS; if (!rs) return; rs.timeUp = true;
           askMoreWin(screen.querySelector('.ride') || screen, t('more.rideDone', { m: rs.minutes }), {
@@ -1167,7 +1220,7 @@ function boot() {
     let gain = 0; rec.samples.forEach((s, i) => { if (i && s.alt != null) gain += Math.max(0, s.alt - rec.samples[i - 1].alt); });
     const km = RQ.units.dist(rec.dist / 1000, 2), gainS = RQ.units.elev(gain);   // 表示の単位（RQ.units）
     showReport({
-      hero: rs.heroId, cleared: done, course: c.id, ghost: { course: c.id, side: rs.side }, facts: { islandLoop: (c.id === 'around' || c.id === 'tour') && rec.dist >= c.dist },
+      hero: rs.heroId, cleared: done, course: c.id, ghost: { course: c.id, side: rs.side }, facts: { ...rs.facts, islandLoop: (c.id === 'around' || c.id === 'tour') && rec.dist >= c.dist },
       story: { kind: 'ride', hero: heroFacts(rs.heroId), cleared: !!done, course: c.name },
       title: done ? t('ride.report') : t('ride.reportPart'),
       sub: () => t('ride.reportSub', { date: dateStr(), island: D.WORLD.island, course: c.name, side, m: rs.minutes, hero: hero.n }),
@@ -1362,7 +1415,7 @@ function boot() {
     outing.parts.push({ kind: 'quest', heroId: run.heroId, cyclist: run.cyclist, minutes: Math.round(run.total / 60), cleared: !!run.done, score: C.score(run), stars: run.stats.stars, wins: run.stats.wins, fled: run.stats.fled, skipped: run.stats.skipped || 0,
       battleSec: run.stats.battleSec, battles: run.stats.battles, prog, ups: run.levelUps, facts: questFacts(run.stats, run.levelUps, !!run.done, run.heroId), ...span(run.mark) });
   }
-  function closeRide() { if (!rideS || rideS.closed || !outing) return; rideS.closed = true; outing.parts.push({ kind: 'ride', course: rideS.course, side: rideS.side, minutes: rideS.minutes, ...span(rideS.mark) }); }
+  function closeRide() { if (!rideS || rideS.closed || !outing) return; rideS.closed = true; outing.parts.push({ kind: 'ride', facts: { ...rideS.facts, freeRide: span(rideS.mark).sec >= 300 }, course: rideS.course, side: rideS.side, minutes: rideS.minutes, ...span(rideS.mark) }); }
   function closeFree() { if (!freeSeg || !outing) return; outing.parts.push({ kind: 'free', mode: freeSeg.mode, ...span(freeSeg.m) }); freeSeg = null; }
   // 「これで終わる／続けて走る」→「A 自由に走る／B 旅に出る」→（A）「ERG／勾配」・（B）キャラと時間。もどるで1つ前へ
   function askMoreWin(host, title, { onA, onB }) {
@@ -1444,7 +1497,7 @@ function boot() {
     const min = rec ? Math.round(rec.samples.length / 60) : 0, names = P.map(label).join('・');
     showReport({
       hero: (lastQ || {}).heroId || outing.hero, cleared, course: outing.course, ghost: outing.ghost, levelUp: quests.some(p => p.ups.length), feel: quests.length > 0,
-      facts: mergeFacts([...quests.map(p => p.facts || {}), ...P.filter(p => p.kind === 'trial').map(p => p.facts), ...P.filter(p => p.kind === 'ride').map(p => ({ islandLoop: (p.course.id === 'around' || p.course.id === 'tour') && p.km * 1000 >= p.course.dist }))]),
+      facts: mergeFacts([...quests.map(p => p.facts || {}), ...P.filter(p => p.kind === 'trial').map(p => p.facts), ...P.filter(p => p.kind === 'ride').map(p => ({ ...p.facts, islandLoop: (p.course.id === 'around' || p.course.id === 'tour') && p.km * 1000 >= p.course.dist }))]),
       story: { kind: 'outing', hero: lastQ ? heroFacts(lastQ.heroId) : null, cleared: !!cleared, ...questStory({ battles: quests.flatMap(p => p.battles || []), wins: quests.reduce((a, p) => a + p.wins, 0), fled: quests.reduce((a, p) => a + p.fled, 0), stars: quests.reduce((a, p) => a + p.stars, 0) }, quests.flatMap(p => p.ups)), score: quests.length ? quests.reduce((a, p) => a + p.score, 0) : null,
         trial: trialP && trialP.ftp ? { ftp: trialP.ftp, prev: trialP.prevFtp } : null },
       title: t('out.title', { names }),
@@ -1565,7 +1618,7 @@ function boot() {
   // o.sub・o.king・o.stravaText はトレーニングの計算結果 t を受け取る関数
   // 勲章（2026-10-24 ユーザー判断。renderer/game/badges.js）：まとめのたびに、その回のことを足して数え、新しく取った勲章の ID を返す。
   // その回のこと：o.facts（旅・試練・レース・島一周）と、記録から分かること（秒・獲得標高・通った道）
-  function badgesAfter(o, tr, recs, up) {
+  function badgesAfter(o, tr, recs, up, preview = false) {
     try {
       const smp = rec.samples, roads = {};
       let gain = 0; smp.forEach((x, i) => { if (i && x.alt != null && smp[i - 1].alt != null) gain += Math.max(0, x.alt - smp[i - 1].alt); });
@@ -1573,7 +1626,7 @@ function boot() {
       const done = Object.entries(roads).filter(([i, r]) => net.roads[i] && r.hi - r.lo >= net.roads[i].len * 0.6).map(([i]) => saveMap.ids[i]);   // 道の6割以上を通った道
       const facts = { ...(o.facts || {}), sec: tr.sec, gain, roads: done, ftpUp: !!((o.facts || {}).ftpUp || up.ups) };
       const r = RQ.badges.update(saveMap.badges(loadJSON(BADGE_KEY, null)), facts, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
-      saveJSON(BADGE_KEY, r.state);
+      if (!preview) saveJSON(BADGE_KEY, r.state);
       return r.fresh;
     } catch (e) { console.error('勲章を数えられなかった', e); return []; }
   }
@@ -1787,7 +1840,7 @@ function boot() {
     RQ.music.scene(sceneOf());
     { const ok = uturnOk(); if (uturnBtn.hidden === ok) uturnBtn.hidden = !ok; if (ok) { const w = reverser().reverseWait() > 0; if (uturnBtn.disabled !== w) uturnBtn.disabled = w; } }
     ftpBox.hidden = !ftpAdjustable();
-    skipBtn.hidden = !(run && !run.done && !paused && view && view.kind === 'battle' && view.canSkip && view.canSkip());
+    skipBtn.hidden = !(((run && !run.done) || rideS) && !paused && view && view.kind === 'battle' && view.canSkip && view.canSkip());
     if (!ftpBox.hidden) ftpBox.querySelector('b').textContent = `${U.ftp()} W`;
     const h = (world && world.hudInfo()) || (view && view.hudInfo && view.hudInfo()) || { ele: 0, grade: S.grade, v };   // 3D の中では、その速さ
     // Pair the displayed road speed and grade with the existing local FTMS

@@ -58,3 +58,41 @@ test('old badge saves upgrade, unique wins award once and survive reload', () =>
   assert.equal(state.c.monsters.length,36);
   assert.deepEqual(earned,['hunt1','hunt6','hunt18','hunt36']);
 });
+
+test('timed rides respect warm-up, frequency, No monsters and cooldown', () => {
+  for (const roll of [0, .5, .999]) {
+    for (const [mode, count] of [['low', 2], ['normal', 3], ['high', 4]]) {
+      const due = C.rideHunts(mode, () => roll);
+      const starts = [];
+      for (let clock = 0; clock < 900; clock++) {
+        const ride = {clock, total: 900};
+        assert.equal(due(ride, 7, false), false);
+        if (due(ride, 7, true)) starts.push(clock);
+      }
+      assert.ok(starts[0] >= 120);
+      assert.ok(starts.at(-1) + C.MIN_BATTLE <= 780);
+      if (mode === 'normal') assert.equal(starts.length, count);
+      else assert.ok(Math.abs(starts.length - count) <= 1);
+    }
+  }
+});
+
+test('full routes estimate cooldown from riding speed and never start after finish', () => {
+  const due = C.rideHunts('normal', () => 0);
+  const ride = {clock: 200, ridden: 1600, goal: 2200};
+  assert.equal(due(ride, 2, true), false);
+  ride.goal = 9000;
+  assert.equal(due(ride, 8, true), true);
+  assert.equal(due({...ride, clock: 450, done: true}, 8, true), false);
+});
+
+test('five-minute medal is available without combat and previews do not commit rewards twice', () => {
+  const state = badges.newState();
+  const preview = sec => badges.update(state, {freeRide: true, sec}, []);
+  assert.deepEqual(preview(299).fresh, []);
+  assert.deepEqual(preview(300).fresh, ['ride5']);
+  assert.deepEqual(state.got, {});
+  const result = preview(900);
+  assert.deepEqual(result.fresh, ['ride5']);
+  assert.deepEqual(badges.update(result.state, {freeRide: true, sec: 900}, []).fresh, []);
+});

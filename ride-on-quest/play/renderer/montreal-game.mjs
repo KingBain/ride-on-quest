@@ -1,5 +1,5 @@
 import {corridors} from '../montreal/crossings.mjs';
-import {monsters, pick, encounterFor} from './game/monsters.mjs';
+import {installHunts} from './game/monsters.mjs';
 import {climate,seasonSettings} from '../montreal/seasons.mjs';
 import {loadTerrain} from './ui/montreal-view3d.mjs';
 import {prepareStreet,mountStreet} from '../montreal/street-scene.mjs';
@@ -55,9 +55,7 @@ export const portEncounter={
 
 export async function loadGame(RQ,T) {
   const fr = RQ.i18n.lang === 'fr';
-  const roster = monsters(fr);
-  for (const enemy of roster) RQ.data.ENEMIES[enemy.id] = enemy;
-  const hunt = (won, road) => encounterFor(pick(roster, won, road), fr);
+  const {roster, hunt} = installHunts(RQ.data, fr);
   if(RQ.experiment.tour){
     const [{createIsland,ribbon},{mountTour},atlas]=await Promise.all([
       import('../montreal/island.mjs'),import('../montreal/tour-scene.mjs'),
