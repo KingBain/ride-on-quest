@@ -674,7 +674,23 @@
 
   const score = run => run.stats.stars * D.STARS.point;   // まとめの点数
 
-  const api = { TRIAL_COOL, TRIAL_SET, createTrialRun, outline, setKind, fitSet, SHORT, MIN_BATTLE, SCENES, score, missionCad, ROUTE, STAGE_NAME, MINUTES, BOSS_BEFORE, DAY_SEC, MISSION_NEED, newProg, progressOf, dayMin, fieldFrac, talkOf, castFoes, practiceSetup, createRun, replanTalks, stepField, nextLine, endHome, skipField, battleSetup, finishBattle, seg, applyEffect };
+  // Schedule from the previous start, so a skipped fight cannot immediately reroll.
+  function rideHunts(frequency, random = Math.random) {
+    const [first, gap, spread] = ({
+      low: [240, 390, 90], normal: [145, 220, 40], high: [120, 165, 25]
+    })[frequency] || [145, 220, 40];
+    let due = first + random() * spread;
+    return (ride, speed, enabled) => {
+      if (!enabled || ride.done || ride.clock < due) return false;
+      const left = ride.goal ? (ride.goal - ride.ridden) / Math.max(1, speed, ride.ridden / ride.clock)
+                             : ride.total - ride.clock;
+      if (left < MIN_BATTLE + 130) return false;
+      due = ride.clock + gap + random() * spread / 2;
+      return true;
+    };
+  }
+
+  const api = { rideHunts, TRIAL_COOL, TRIAL_SET, createTrialRun, outline, setKind, fitSet, SHORT, MIN_BATTLE, SCENES, score, missionCad, ROUTE, STAGE_NAME, MINUTES, BOSS_BEFORE, DAY_SEC, MISSION_NEED, newProg, progressOf, dayMin, fieldFrac, talkOf, castFoes, practiceSetup, createRun, replanTalks, stepField, nextLine, endHome, skipField, battleSetup, finishBattle, seg, applyEffect };
   if (isNode) module.exports = api;
   else root.RQ.course = api;
 })(typeof window !== 'undefined' ? window : globalThis);
