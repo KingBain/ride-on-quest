@@ -46,7 +46,7 @@ html { background: #000; }
   #bar h1, #bar .mini, #bar #now-playing, #bar .grow { display: none; }
   #bar .conn { flex: 1 1 0; min-width: 0; font-size: 11px; }
   #bar button { font-size: 12px; padding: 4px 8px; }
-  /* トレーナーにつながったら、「つなぐ」の代わりに「♥ 心拍ベルトもつなぐ」を出す（2026-11-10 試走 ユーザー「つなぐでスマートトレーナーをつないだ後、心拍計をつなげない。
+  /* トレーナーにつながったら、「つなぐ」の代わりに「♥ FCベルトもつなぐ」を出す（2026-11-10 試走 ユーザー「つなぐでスマートトレーナーをつないだ後、心拍計をつなげない。
      またつなぐのボタンじゃなくて、心拍計をつなぐのボタンが出るんじゃなかったっけ？」・判断 83A。前は旅の間、心拍ベルトのボタンも隠していた）。
      旅の間は、帯を 1 行に収めるため、パワーメーターのボタンだけ隠す（選ぶ画面では出る） */
   #bar:has(#b-hr:not([hidden])) #b-connect { display: none; }
@@ -78,14 +78,14 @@ html { background: #000; }
   #bar button { font-size: 12px; padding: 4px 7px; white-space: nowrap; }
   #bar:has(#conn.ok) #b-connect { border-color: var(--ok); color: var(--ok); }
   #bar #b-sim { font-size: 0; }
-  #bar #b-sim::after { content: '🎚 試す'; font-size: 12px; }
-  html:not([lang="ja"]) #bar #b-sim::after { content: '🎚 Try'; }
+  #bar #b-sim::after { content: '🎚 Essai'; font-size: 12px; }
+  html[lang="en"] #bar #b-sim::after { content: '🎚 Try'; }
   #bar #b-hr { font-size: 0; }
-  #bar #b-hr::after { content: '♥ 心拍'; font-size: 12px; }
-  html:not([lang="ja"]) #bar #b-hr::after { content: '♥ HR'; }
+  #bar #b-hr::after { content: '♥ FC'; font-size: 12px; }
+  html[lang="en"] #bar #b-hr::after { content: '♥ HR'; }
   #bar #b-pm { font-size: 0; }
-  #bar #b-pm::after { content: '⚡ パワメ'; font-size: 12px; }   /* 32b：スマホの帯では短く */
-  html:not([lang="ja"]) #bar #b-pm::after { content: '⚡ Power'; }
+  #bar #b-pm::after { content: '⚡ Watts'; font-size: 12px; }   /* 32b：スマホの帯では短く */
+  html[lang="en"] #bar #b-pm::after { content: '⚡ Power'; }
 }
 
 /* ---- 縦向き（2026-11-07 ユーザー「縦画面でもだいたい遊べるね。好きに選択させたほうがいいかも。」：縦でも横でも遊べる）。

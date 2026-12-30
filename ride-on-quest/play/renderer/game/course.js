@@ -11,7 +11,7 @@
   const T = isNode ? require('./talks.js') : root.RQ.talks;
   const B = isNode ? require('./battle.js') : root.RQ.battle;
   const NT = isNode ? require('./npctalk.js') : root.RQ.npcTalk;
-  const I = isNode ? (() => { const i = require('../i18n/i18n.js'); require('../i18n/ja.js'); return i; })() : root.RQ.i18n;   // 次の戦いの予告の文（previewTalk）
+  const I = isNode ? (() => { const i = require('../i18n/i18n.js'); require('../i18n/fr.js'); require('../i18n/en.js'); return i; })() : root.RQ.i18n;   // 次の戦いの予告の文（previewTalk）
 
   // 場面の ID と、もとの場所の名前（今は画面に出さない。背景の絵は 2026-10-23 に消した。ID は旅の組み立てとテストが使う）
   const SCENES = {

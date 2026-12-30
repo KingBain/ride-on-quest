@@ -109,7 +109,7 @@
   }
 
   // Claude に渡す形：今月と前の月のまとめと、比べた差。o：{ lang, ym, now（月の途中なら、何日までか）, hrMax }
-  function reportFacts(rides, { lang = 'ja', ym, today = null, hrMax = null } = {}) {
+  function reportFacts(rides, { lang = 'fr', ym, today = null, hrMax = null } = {}) {
     const cur = month(rides, ym), prev = month(rides, prevMonth(ym));
     const diff = {};
     if (cur.rides && prev.rides) {
@@ -118,7 +118,7 @@
       if (cur.drift && prev.drift) diff.drift = r1(cur.drift.median - prev.drift.median);
       diff.min = cur.min - prev.min; diff.tss = cur.tss - prev.tss;
     }
-    return { v: V, lang: lang === 'en' ? 'en' : 'ja', ym, through: today, daysInMonth: daysIn(ym), hrMax, powerZoneEdgesFtp: ZONES, hrZoneEdgesMax: HR_ZONES,
+    return { v: V, lang: lang === 'en' ? 'en' : 'fr', ym, through: today, daysInMonth: daysIn(ym), hrMax, powerZoneEdgesFtp: ZONES, hrZoneEdgesMax: HR_ZONES,
       steadyBandFtp: [STEADY.lo, STEADY.hi], cur, prev: prev.rides ? prev : null, diff };
   }
 

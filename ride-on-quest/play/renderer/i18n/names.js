@@ -4,7 +4,6 @@
    game/ と mapData を読んだあと、ui/ より前に読む。 */
 (function (root) {
   const I = root.RQ.i18n;
-  if (I.lang === 'ja') return;
   const D = root.RQ.data, TK = root.RQ.talks, C = root.RQ.course, M = root.RQ.mapData, n = I.n;
   for (const h of Object.values(D.HEROES)) h.n = n(h.n);
   for (const p of Object.values(D.PLANS)) p.n = n(p.n);

@@ -5,7 +5,7 @@
 (function (root) {
   const KM_MI = 1.609344, M_FT = 0.3048, KG_LB = 0.45359237;
   const SYSTEMS = ['metric', 'imperial'];
-  const defaultFor = lang => (lang === 'ja' ? 'metric' : 'imperial');
+  const defaultFor = lang => (lang !== 'en' ? 'metric' : 'imperial');
   let sys = 'metric';
   const imp = () => sys === 'imperial';
 

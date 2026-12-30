@@ -668,9 +668,9 @@ button:hover::before, button:focus-visible::before { content: '▶'; position: a
 .course-card .how { flex: 0 1 auto; min-height: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .course-card .name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 日本語以外：名前が長いので2行まで折り返す（字は小さくしない。2026-10-23 窓口） */
-html:not([lang="ja"]) .course-card .name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
-html:not([lang="ja"]) .course-card .stat { flex: none; }   /* 名前が2行のときも、数字の行を途中で切らない。説明は1行で「…」（高低図から縮める） */
-html:not([lang="ja"]) .course-card .how { flex: none; -webkit-line-clamp: 1; }
+.course-card .name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
+.course-card .stat { flex: none; }   /* 名前が2行のときも、数字の行を途中で切らない。説明は1行で「…」（高低図から縮める） */
+.course-card .how { flex: none; -webkit-line-clamp: 1; }
 #screen .course-card .go-btn { flex: none; align-self: center; font-size: var(--fs-s); padding: .5cqh 1.4cqh; background: #14121c; color: #fff; border: .4cqh solid #fff; }
 #screen .course-card .go-btn:hover, #screen .course-card .go-btn:focus-visible { color: #ffd84a; border-color: #ffd84a; }
 .minutes .sep { margin-left: 1.6cqh; }
@@ -1026,11 +1026,6 @@ html:not([lang="ja"]) .course-card .how { flex: none; -webkit-line-clamp: 1; }
    矢印の点灯・点滅とスペースでの切り替えはそのまま使える */
 body:has(.end-choice) .turn { bottom: 2%; }
 
-/* 言語の窓（最初の起動で1回だけ。2026-10-23 ユーザー判断）。2つの言語を並べ、選んでいる方を光らせる */
-.lang-box { text-align: center; }
-.lang-choices { display: flex; gap: 12px; justify-content: center; }
-.lang-choices button { min-width: 9em; font-size: 22px; padding: 10px 16px; }
-.lang-choices button.on { border-color: #ffd84a; color: #ffd84a; }
 
 /* どの版か（ブラウザ版だけ）：タイトルの右下の隅に小さく */
 #screen .build-tag { position: absolute; right: 1.2cqh; bottom: .8cqh; font-size: var(--fs-s); color: #ffffff99; pointer-events: none; }
@@ -1060,8 +1055,6 @@ body:has(.end-choice) .turn { bottom: 2%; }
 .start-ask .box { text-align: center; }
 .start-ask .ask-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .start-ask .ask-btns button { flex: 1 1 auto; }
-/* 言語の窓のボタンが 390 幅で枠からはみ出していた（−9〜399px。売る前の見直し）：狭いときは縮める */
-.lang-choices button { min-width: 0; flex: 1 1 0; max-width: 9em; }
 
 /* 最初の読み込みの「読み込み中… / Loading…」（B5。index.html に最初から書き、app.js が消す） */
 .boot-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #f3dc8a; font-size: 20px; letter-spacing: .1em; background: #000; z-index: 5; }
