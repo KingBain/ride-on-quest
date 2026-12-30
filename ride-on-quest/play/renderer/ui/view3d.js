@@ -10,6 +10,14 @@
   // カメラの高さ・距離など主人公を基準にした値は、2.8 のときの値（HERO_BASE）を書いたまま、HS＝HERO_H / HERO_BASE を掛けて縮める
   const HERO_H0 = 1.8, HERO_BASE = 2.8;
 
+  function nextRideFov(current, speed, dt, first, dynamic) {
+    const kph = Number.isFinite(speed) ? Math.max(0, speed * 3.6) : 0;
+    // 60° stopped, +5° per 10 km/h through 40, then taper to 85° at 60.
+    const target = dynamic ? 60 + Math.min(40, kph) * 0.5
+      + Math.min(20, Math.max(0, kph - 40)) * 0.25 : 65;
+    return current + (target - current) * (first ? 1 : -Math.expm1(-dt / 0.8));
+  }
+
   function create(host, { net, heroId, cyclist, dots = 0 }) {
     const T = root.THREE, isl = root.RQ.mapData.island;
     // テスト用：window.__rq.heroH（例 2.8＝前の大きさ）を、3D を作る前に入れると、主人公の背の高さがその値になる。
@@ -1243,6 +1251,9 @@
       for (let i = 1; i < 16; i++) { const t = i / 16 * 0.92, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, gy = groundY(x, z); if (Number.isFinite(gy)) m = Math.min(m, a.y + (b.y - a.y) * t - gy); }
       return m;
     }
+    // Vertical FOV in degrees. Keep the familiar fixed lens for reduced motion.
+    const motionPreference = root.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let rideFov = 65;
     let roadPitch = 0;
     const SLOPE_PULL = 2.5;   // 坂のカメラ：勾配 10% で後ろへ引く距離（m×HS。2026-10-28 試走 No.28：角度を上げるのはよいが、そのぶん少し遠くに。見比べ用に window.__rq.slopePull で変えられる）
     let first = true, crank = 0, zoom = 0, zoomTo = 0, heroOff = null, lookD = 30, alley = 0, uturnP = 1, slopeCam = 0; const heroAt = new T.Vector3();
@@ -1265,7 +1276,8 @@
       }
       zoom += (zoomTo - zoom) * Math.min(1, dt * 2);
       hero.visible = zoom < 0.3; heroShadow.visible = hero.visible;
-      const fov = 65 - 25 * zoom;
+      rideFov = nextRideFov(rideFov, speed, dt, first, street && !motionPreference?.matches);
+      const fov = rideFov + (40 - rideFov) * zoom;
       if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
       // 体の向き（と左側通行のずらし）は、いまいる道の向き（すぐ先 4 m）。カメラが見る先は、まっすぐな道では 30 m 先、
       // 九十九折りなど急なカーブでは近く（12 m 先）にして、道が画面に映るようにする。カメラの位置は、道の上の少し後ろ（折り返しでも道の上）
@@ -1545,7 +1557,7 @@
   }
 
   root.RQ.view3d = {
-    create, VIEW_UP,
+    create, VIEW_UP, nextRideFov,
     async createMontreal(canvas) {
       const { createTerrain } = await import("./montreal-view3d.mjs");
       return createTerrain(root.THREE, canvas);

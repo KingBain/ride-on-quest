@@ -16,6 +16,15 @@ const landmarks=['wheel','market','basilica','clock'];
 // offsets face inland when travelling clockwise, regardless of rider direction.
 export function populateTile(tile,path){
   const items=tile.inland?neighbourhood(tile,path):shoreTile(tile,path);
+  // Each road sample is about 5 m apart. Stagger the two verges so a
+  // reflector passes every 15 m, independent of tile boundaries or FPS.
+  for(let i=tile.from;i<tile.to;i++){
+    const p=path.at(i);
+    if(i%3 || p.margin<25)continue;
+    const post=position(p,i%6===0?4.25:-4.25);
+    if(items.props.some(q=>Math.hypot(post.x-q.x,post.z-q.z)<2))continue;
+    items.props.push({...post,kind:'reflector'});
+  }
   return clearJunction(tile,path,items);
 }
 function shoreTile(tile,path){
@@ -97,6 +106,8 @@ function surface(T,tile,path,season){
     for(let j=1;j<bands.length;j++){
       const base=pos.length/3;
       tone.set(bands[j][2]).multiplyScalar(1+.045*Math.sin(i*12+j));
+      // Alternate concrete slabs without adding pavement geometry.
+      if(i%2 && [0xd4c9b9,0xd6c9af].includes(bands[j][2]))tone.multiplyScalar(.84);
       for(const p of [path.at(i),path.at(i+1)])for(const [d,h] of [bands[j-1],bands[j]]){
         // Taper shoulders at a branch and drop the outer verge below the
         // neighbouring road. Keep water on the shoreline side of the ring.

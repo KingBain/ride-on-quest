@@ -6,7 +6,12 @@ function model(T,kind) {
   const {part,drum,box,finish}=batch(T);
   const iron=0x223344,white=0xfff7df,red=0xe73b26,blue=0x1060a7,gold=0xffb32a;
   const hoop=(color,r,t,x,y,z)=>part(new T.TorusGeometry(r,t,4,10),color,x,y,z);
-  if(kind==='lamp') {
+  if(kind==='reflector') {
+    box(iron,.24,.12,.24,0,.03,0);
+    box(blue,.15,.60,.15,0,.39,0);
+    box(white,.16,.12,.16,0,.75,0);
+    box(gold,.16,.08,.16,0,.85,0);
+  } else if(kind==='lamp') {
     drum(iron,.19,.31,.98,.31,6);
     drum(iron,.075,.12,3.65,2.45,6);
     drum(gold,.16,.16,.13,3.98,6);
