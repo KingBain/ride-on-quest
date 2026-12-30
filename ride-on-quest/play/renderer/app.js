@@ -157,6 +157,20 @@ function boot() {
   $('#effect').oninput = e => { $('#effect-v').textContent = e.target.value + ' %'; };
   $('#bgm-on').addEventListener('change', e => { $('#bgm-vol').disabled = !e.target.checked; });   // オフの間は音量を動かせない（値は覚えている）
   $('#sfx-on').addEventListener('change', e => { $('#sfx-vol').disabled = !e.target.checked; });
+  // Only use URLs from the station list, even when restoring imported settings.
+  const station = $('#mtl-radio'), stationLink = $('#mtl-radio-open');
+  if (Array.from(station.options).some(o => o.value === settings.radioStation)) {
+    station.value = settings.radioStation;
+  }
+  stationLink.href = station.value;
+  station.onchange = () => {
+    stationLink.href = settings.radioStation = station.value;
+    saveJSON(SETTINGS_KEY, settings);
+  };
+  stationLink.onclick = () => {
+    const music = $('#bgm-on');
+    if (music.checked) music.click();
+  };
   $('#bgm-vol').oninput = e => { $('#bgm-vol-v').textContent = e.target.value + ' %'; RQ.music.setVolumes({ bgmVol: +e.target.value }); };   // 動かしているあいだも、聞きながら決められる
   $('#sfx-vol').oninput = e => { $('#sfx-vol-v').textContent = e.target.value + ' %'; RQ.music.setVolumes({ sfxVol: +e.target.value }); };
   $('#share-revoke').onclick = async () => {   // 自分が上げたゴーストを全部消す（合言葉で。このパソコンから上げたものだけ）
