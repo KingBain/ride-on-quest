@@ -57,14 +57,11 @@
       screen.querySelectorAll('.d1').forEach(d => { d.style.clipPath = `inset(${top.toFixed(3)}em 0 ${bot.toFixed(3)}em 0)`; });
     })();
     const line = q('.say'), foesBox = q('.foes'), arena = q('.arena'), heroBox = q('.hero-side'), heroImg = q('.hero-side img');
-    // 主人公のポーズ：ready（構え）・step（踏み込み）・swing（振り抜き）・hurt（よろけ）。戦闘ポーズの絵が無ければ、右向きの立ち（0）と歩き（1）
-    const rider = root.RQ.cyclists.rider(opts.cyclist);
-    const artId = rider?.sprite || setup.heroId;
-    if (rider) heroImg.alt = rider.name;
-    const heroArt = root.RQ.heroArt && root.RQ.heroArt[setup.heroId], hasBattle = !!rider || !!(heroArt && heroArt.battle);
-    const POSE = hasBattle ? { ready: ['battle', 0], step: ['battle', 1], swing: ['battle', 2], hurt: ['battle', 3] } : { ready: ['side', 0], step: ['side', 1], swing: ['side', 1], hurt: ['side', 0] };
-    // 守り（敵の攻撃を弾き返す）：防御のコマ（heroArt の guard。2026-10-25 窓口：あとで Gemini で描く）があればそれ、無ければ構え
-    POSE.guard = rider || heroArt?.guard ? ['guard', 0] : POSE.ready;
+    const rider = root.RQ.cyclists.resolve(opts.cyclist, setup.heroId);
+    const artId = rider.sprite;
+    heroImg.alt = rider.name;
+    const POSE = { ready: ['battle', 0], step: ['battle', 1], swing: ['battle', 2],
+      hurt: ['battle', 3], guard: ['guard', 0] };
     let heroPose = '';
     const setHero = k => { if (k !== heroPose) { heroPose = k; U.setSprite(heroImg, artId, POSE[k][0], POSE[k][1], HERO_UNIT); } };
     setHero('ready');
@@ -528,7 +525,7 @@
             fxEnd = Date.now() + wait + moveMs(e.crit) + (gold3 ? 1200 : 0) + 300;   // 技が終わって、ダメージの数字を見てから 3・2・1
             chargeUp(e.crit, wait);
             if (gold3) goldGlow(wait);
-            say(gold3 ? t('bt.gold3') : t('bt.charge', { hero: rider?.name || D.HEROES[setup.heroId]?.n || '' }), e.crit ? 'crit' : 'skill');
+            say(gold3 ? t('bt.gold3') : t('bt.charge', { hero: rider.name }), e.crit ? 'crit' : 'skill');
             later(() => {
               shout(t('bt.shout', { skill: nm }), e.crit);
               say(e.crit ? t('bt.crit', { dmg: e.dmg }) : t('bt.dmg', { dmg: e.dmg }), e.crit ? 'crit' : 'skill');   // 技の名前は主人公の上に大きく出すので、窓の行は短く（2026-10-22 ユーザー指摘：行が切れていた）

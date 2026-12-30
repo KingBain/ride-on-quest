@@ -8,7 +8,7 @@ const RQ = {};
 const src = path.join(__dirname, '../ride-on-quest/play/renderer/ui/cyclists.js');
 vm.runInNewContext(fs.readFileSync(src, 'utf8'), { window: { RQ } });
 
-test('RPG heroes and unavailable models use the existing renderer', () => {
+test('only cyclist IDs create rider models', () => {
   for (const id of ['warrior', 'toString', undefined]) assert.equal(RQ.cyclists.create(T, id), null);
 });
 
@@ -91,4 +91,21 @@ test('quest checkpoints preserve rider selection independently of the RPG class'
   const run = resume.unpackRun(resume.packRun({heroId: 'warrior', cyclist: 'cargo'}));
   assert.equal(run.heroId, 'warrior');
   assert.equal(RQ.cyclists.rider(run.cyclist).sprite, 'cyclist-cargo');
+});
+
+test('older saves, links and ghosts resolve to the four cyclists', () => {
+  const slots = { warrior:'single', wizard:'uni', monk:'cargo', priest:'office' };
+  for (const [rideHero, cyclist] of Object.entries(slots)) {
+    const settings = {rideHero, cyclist:null};
+    RQ.cyclists.select(settings, settings.cyclist);
+    assert.deepEqual(settings, {rideHero, cyclist});
+    assert.equal(RQ.cyclists.resolve(rideHero).id, cyclist);
+  }
+  const explicit = {rideHero:'warrior', cyclist:'cargo'};
+  RQ.cyclists.select(explicit, explicit.cyclist);
+  assert.deepEqual(explicit, {rideHero:'monk', cyclist:'cargo'});
+  for (const key of ['elf','valkyrie','samurai','mercenary','unknown','__proto__']) {
+    assert.ok(RQ.cyclists.resolve(key).sprite.startsWith('cyclist-'));
+  }
+  assert.deepEqual(fs.readdirSync(path.resolve(path.dirname(src),'../../assets/hero')), ['cyclists']);
 });

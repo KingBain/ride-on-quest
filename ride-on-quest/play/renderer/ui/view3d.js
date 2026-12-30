@@ -1046,7 +1046,7 @@
     // トンネルの中（2026-10-22 ユーザー要望：暗くて、流れ出た溶岩で光っている）：カメラが中に入るほど、空と霧を暗い赤黒に、日の光を消し、
     // 主人公のまわりを溶岩の照り返しで照らし、主人公の絵も赤みを帯びる。f：0（外）〜1（中）
     } // island scenery
-    const SKY_C = new T.Color(SKY), CAVE_C = new T.Color(0x140805), FOG_FAR = scene.fog.far, heroTint = new T.Color();
+    const SKY_C = new T.Color(SKY), CAVE_C = new T.Color(0x140805), FOG_FAR = scene.fog.far;
     // 時刻の空を、空・光・霧に反映する。時刻は走り始めからの経過（RQ.tod.sec に dt を足す。旅のはじめに app.js が 0 にする）。
     // テスト用：window.__rq.hour（0〜24）を入れると、その時刻に固定する
     const skyHorizon = new T.Color(), hemiSkyC = new T.Color(), hemiGroundC = new T.Color(), sunColC = new T.Color();
@@ -1086,7 +1086,6 @@
       scene.fog.near = street ? 140 : 250 - 242 * f; scene.fog.far = FOG_FAR - (FOG_FAR - 140) * f;
       hemi.intensity = hemiBase * (1 - 0.92 * f); sun.intensity = sunBase * (1 - f);
       lavaLight.intensity = 0.9 * f; if (heroAt) lavaLight.position.copy(heroAt).add(new T.Vector3(0, 2.5, 0));
-      hero.material.color.copy(heroTint.setRGB(1, 1 - 0.3 * f, 1 - 0.5 * f));
       return f;
     }
     // 地名の看板
@@ -1130,33 +1129,12 @@
       scene.add(sp);
       return sp;
     }
-    // 主人公の板：後ろ姿の歩き（0〜2）と、走る後ろ姿（3〜6。絵がある主人公だけ。2026-10-24 ユーザー判断）。速さで切り替える（renderer/game/gait.js）
-    const GT = root.RQ.gait, RUN_FRAMES = [['run', 0], ['run', 1], ['run', 2], ['run', 3]];
-    const heroRun2d = SPR.canRun(heroId);   // 板の走るコマがあるか。走るかどうかは 3D も見る（下の heroRun。gait.js の canRunAs）
-    const hero = billboard(heroId, [['back', 0], ['back', 1], ['back', 2], ...(heroRun2d ? RUN_FRAMES : [])], HERO_H), WALK = [0, 1, 0, 2];
-    let heroRunning = false;
-    // 戦士・魔法使いのフィールドの姿は、ピクセル化したローポリ（2026-10-26 ユーザー判断。ui/hero3d.js・hero3d_wizard.js）。戦闘・ゴースト・旅人などは 2D の板のまま。一時停止の窓のボタンで板に戻せる（RQ.hero3d.enabled）
-    const rider = city && cyclist && root.RQ.cyclists?.create(T, cyclist);
-    if (rider) {
-      scene.add(rider.group);
-      rider.group.scale.setScalar(HERO_H / HERO_H0);
-      // Retain the sprite anchor for occlusion, lighting and camera checks.
-      hero.material.visible = false;
-    }
-    const H3 = !rider && root.RQ.hero3d && root.RQ.hero3d.available(heroId) ? root.RQ.hero3d.create(T, { heroH: HERO_H, heroId }) : null;
-    let h3Was = false;
-    // 後ろ姿の 2D の絵が無い主人公（SPR.hasBack。エルフ・ワルキューレ・侍・傭兵）は、3D を切っても 3D のまま走らせる（コードの仮の絵の板を出さない。2026-11-05 ユーザー判断「1a」）。
-    // 一時停止の窓の 3D のボタンの表示と設定は変えない（RQ.hero3d.enabled はそのまま。ここで見るだけ）。絵が足されたら、ほかの 4 人と同じく板に戻る
-    const heroForce3 = !!H3 && !SPR.hasBack(heroId);
-    hero.renderOrder = 4;   // 主人公はゴーストより手前に描く（重なっても主人公が上。ゴーストは深さを書かない）
-    // 歩きの動き（sprites.js の walkPose）：弾み・つぶれ・傾きを毎フレーム連続で。板の位置と大きさを動かすだけで、絵は拡大でにじませない
-    // amp：弾みの大きさ（走りは GT.RUN_BOUNCE 倍。見比べ用に window.__rq.runBounce で変えられる）
-    const runAmp = () => (root.__rq.runBounce != null ? root.__rq.runBounce : GT.RUN_BOUNCE);
-    function pose(sp, at, cyc, on, amp = 1) {
-      const w = on ? SPR.walkPose(cyc) : { h: 1, sx: 1, sy: 1, roll: 0 }, b = sp.userData.base;
-      sp.position.copy(at).add(new T.Vector3(0, (0.6 + (on ? (0.14 * w.h - 0.07) * amp : 0)) * HS, 0));
-      sp.scale.set(b[0] * (1 + (w.sx - 1) * amp), b[1] * (1 + (w.sy - 1) * amp), 1); sp.material.rotation = w.roll * amp;
-    }
+    const cyclists = root.RQ.cyclists;
+    const rider = cyclists.create(T, cyclists.resolve(cyclist, heroId).id);
+    const hero = rider.group;
+    hero.name = 'player-cyclist';
+    hero.scale.setScalar(HERO_H / HERO_H0);
+    scene.add(hero);
     // 夜の足もとの明かり（2026-10-24 ユーザー要望）：夜は、主人公・旅人・ゴースト・道端の NPC・ペースメーカーの足もとの地面に、ぼんやりした暖かい白〜薄い黄の円（手に持つ灯りで照らした感じ）を出す。光源は増やさない：
     // 地面に置く板（加算で重ねる丸い光。ふちはぼかす）で、地面の傾きに沿わせる。明るさは夜の度合い（灯台と同じ S.night。トンネルの中は昼でも出す）。主人公は大きく明るめ、ほかは小さめ。遠い人は見える範囲（70 m）だけ。「軽い」では主人公だけ
     let glowK = 0;
@@ -1178,16 +1156,6 @@
       m.position.set(x, Math.max(y, groundY(x, z)) + 0.45, z); m.scale.set(size, 1, size); m.material.opacity = k; m.visible = true;
     }
     const heroGlow = makeGlow(); let npcGlow = null;
-    // 夜に足もとを照らすときは、主人公も明るくする（2026-10-29 試走の指摘 10）：3D の主人公を描くときに渡す半球光を、足もとの明かり（glowK）に合わせて、
-    // 強く・暖かい色に（下からの色＝足もとの灯りの照り返しを特に暖かく）。島の光は変えない。hero3d は渡された光を使う（下限 MIN_HEMI はそのまま）。見比べ用 window.__rq.noHeroLamp
-    const LAMP_SKY = new T.Color(0xfff0d0), LAMP_GND = new T.Color(0xffd890), heroHemi = { color: new T.Color(), groundColor: new T.Color(), intensity: 0 };
-    function heroLamp() {
-      const k = root.__rq.noHeroLamp ? 0 : glowK;
-      if (k < 0.01) return hemi;
-      heroHemi.color.copy(hemi.color).lerp(LAMP_SKY, 0.5 * k); heroHemi.groundColor.copy(hemi.groundColor).lerp(LAMP_GND, 0.8 * k);
-      heroHemi.intensity = Math.max(hemi.intensity, 0.8) + 0.55 * k;
-      return heroHemi;
-    }
     const heroShadow = (() => {   // 足もとの影（弾むと縮んで薄くなる）
       const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d');
       const g = c.createRadialGradient(16, 16, 2, 16, 16, 16); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32);
@@ -1256,7 +1224,7 @@
     let rideFov = 65;
     let roadPitch = 0;
     const SLOPE_PULL = 2.5;   // 坂のカメラ：勾配 10% で後ろへ引く距離（m×HS。2026-10-28 試走 No.28：角度を上げるのはよいが、そのぶん少し遠くに。見比べ用に window.__rq.slopePull で変えられる）
-    let first = true, crank = 0, zoom = 0, zoomTo = 0, heroOff = null, lookD = 30, alley = 0, uturnP = 1, slopeCam = 0; const heroAt = new T.Vector3();
+    let first = true, zoom = 0, zoomTo = 0, heroOff = null, lookD = 30, alley = 0, uturnP = 1, slopeCam = 0; const heroAt = new T.Vector3();
     // 戦闘中は主人公と地名の看板を隠し、前（敵のいるほう）に寄って見る
     const setBattle = on => { zoomTo = on ? 1 : 0; signsOn = !on; sprites.forEach(sp => { sp.visible = signsOn; }); };
     // ride：RQ.ride.createRide() の結果。moving：漕いでいるか
@@ -1270,7 +1238,7 @@
       const dbg = root.__rq.cam;
       if (dbg) {
         GU.uTime.value += dt;
-        if (dbg.hx != null) { hero.visible = true; hero.position.set(dbg.hx, dbg.hy + 0.6, dbg.hz); hero.userData.set(WALK[Math.floor((dbg.cyc != null ? dbg.cyc * 4 : dbg.f) || 0) % 4]); if (dbg.cyc != null) { pose(hero, hero.position.clone().setY(dbg.hy), dbg.cyc, true); heroShadow.visible = true; heroShadow.position.set(dbg.hx, dbg.hy + 0.12, dbg.hz); const wp = SPR.walkPose(dbg.cyc); heroShadow.scale.set(HERO_H * (0.5 - 0.1 * wp.h), HERO_H * 0.12, 1); heroShadow.material.opacity = 0.45 - 0.2 * wp.h; } }   // 主人公も出す（動いているところを撮る用）
+        if (dbg.hx != null) { hero.visible = true; hero.position.set(dbg.hx, dbg.hy, dbg.hz); }
         const fov = dbg.fov || 65; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
         camera.position.set(dbg.x, dbg.y, dbg.z); camera.lookAt(dbg.lx, dbg.ly, dbg.lz); cave(dt, camera.position, hero.visible ? hero.position : null); renderer.render(scene, camera); return;
       }
@@ -1302,35 +1270,12 @@
       }
       const back = new T.Vector3(bx, groundY(bx, bz) + liftS(ride.road, ride.s - ride.dir * bk), bz);
       GU.uTime.value += dt;
-      // 歩きと走り（2026-10-24 ユーザー判断）：時速 20 km 以上で走る4コマ、17 km 未満で歩きに戻る。走りのコマ送りは速さに合わせて（GT.runRate）
-      const kmh = Math.abs(speed || 0) * 3.6;
-      const heroRun = GT.canRunAs({ run2d: heroRun2d, use3d: !!H3 && (root.RQ.hero3d.enabled || heroForce3) });   // 3D なら8人とも走る（2026-10-28 試走 No.7・25）
-      heroRunning = moving && GT.running(heroRunning, kmh, heroRun);
-      if (moving) crank += (heroRunning ? GT.runRate(kmh) : Math.max(cad, 40) / 60) * dt;
-      // 歩くときは1歩ごとに弾み、左右に少し揺れる（足踏みしている感じ）。止まると立つ。
-      // 走りも1歩に1回（1巡り＝4コマ＝2歩で、walkPose も1巡りに2回弾む）。弾みは小さく（絵の4コマに上下の動きがあるので。2026-10-25 ユーザー指摘「ぴょんぴょんしすぎ」）
-      const amp = heroRunning ? runAmp() : 1;
-      pose(hero, here, moving ? crank : 0, moving, amp);
-      const use3 = !!H3 && (root.RQ.hero3d.enabled || heroForce3);
-      if (use3) {   // ピクセル化したローポリ：板の位置を足もとに、大きさと向きは 3D の戦士（体の弾みは戦士の動きに入っている）
-        const C = Math.atan2(camera.position.x - here.x, camera.position.z - here.z);   // 戦士から見たカメラの向き
-        const cr = heroRunning ? GT.runRate(kmh) : Math.max(cad, 40) / 60;   // 1 巡り（2 歩）の速さ
-        H3.draw(!moving ? 'stand' : heroRunning ? 'run' : 'walk', crank, Math.atan2(fx, fz) - C, { hemi: heroLamp(), sun, C }, kmh / 3.6 / cr);   // 最後＝1 巡りで進む距離 m（足の振り幅を合わせる）
-        hero.material.map = H3.tex; hero.material.rotation = 0;
-        hero.center.set(0.5, H3.pad); hero.scale.set(H3.w, H3.h, 1); hero.position.copy(here).add(new T.Vector3(0, 0.6 * HS, 0));   // 足の裏は、今の板の足もとと同じ高さ（板は here + 0.6·HS。2026-10-26 ユーザー指摘：地面に埋まって見える）
-      } else if (h3Was) { hero.center.set(0.5, 0); }
-      h3Was = use3;
-      if (street) hero.position.y -= .6 * HS; // The city road is painted directly on the ground.
-      if (rider) {
-        rider.group.visible = hero.visible;
-        rider.group.position.copy(here);
-        rider.group.rotation.set(-Math.atan2(near0.y - here0.y, fl), Math.atan2(fx, fz), 0, 'YXZ');
-        rider.update(dt, speed, moving && !cad ? undefined : cad);
-      }
-      const sh = heroShadow, wp = moving ? SPR.walkPose(crank) : { h: 1 }, wh = 0.5 + (wp.h - 0.5) * amp;   // 影も弾みに合わせる
-      sh.position.copy(here).add(new T.Vector3(0, 0.12, 0)); sh.scale.set(HERO_H * (0.5 - 0.1 * wh), HERO_H * 0.12, 1); sh.material.opacity = 0.45 - 0.2 * wh;
-      root.__rq.heroGait = { running: heroRunning, kmh, canRun: heroRun };   // テスト用
-      if (!rider && !use3) hero.userData.set(!moving ? 0 : heroRunning && heroRun2d ? 3 + GT.RUN[Math.floor(crank * 4) % 4] : WALK[Math.floor(crank * 4) % 4]);   // 歩きは 立ち → 足 → 立ち → もう片足（ペダル1回転で1巡り）。走りは4コマ
+      hero.position.copy(here);
+      hero.rotation.set(-Math.atan2(near0.y - here0.y, fl), Math.atan2(fx, fz), 0, 'YXZ');
+      rider.update(dt, speed, moving && !cad ? undefined : cad);
+      heroShadow.position.copy(here).y += 0.12;
+      heroShadow.scale.set(HERO_H * 0.46, HERO_H * 0.12, 1);
+      heroShadow.material.opacity = 0.35;
       // Montréal roads use signed grade. The old overhead view cancels the rise
       // ahead on climbs, so reserve that framing for the original terrain.
       const grade = Number.isFinite(inf.grade) ? inf.grade : 0;
@@ -1399,16 +1344,12 @@
       // 材質は配列のこともある（面ごとに違う材質の箱。features-view.js の城下町）。配列の .map は Array の関数なので、1つずつ片付ける
       const free = m => { if (!m) return; if (m.map && m.map.isTexture) m.map.dispose(); m.dispose(); };
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (Array.isArray(o.material)) o.material.forEach(free); else free(o.material); });
-      if (H3) H3.dispose();
-      for (const o of ghostObj.values()) if (o.h3) o.h3.dispose(); for (const p of pool3) p.h3.dispose(); pool3.length = 0;
       // WebGL の文脈もすぐ手放す（2026-11-09 試走・判断 63A：ユーザー「2人目を始めた時から動作が少し重い」。dispose だけでは文脈がガベージコレクトまで残り、
       // 旅のたびに 2 つずつ増えていた。iPhone では文脈の数と GPU のメモリが少ない）
       try { renderer.forceContextLoss(); } catch (_) {}
       renderer.dispose(); renderer.domElement.remove();
     }
-    // ゴースト（他のライダー）：主人公と同じドット絵の板（同じ向き＝後ろ姿、対向＝正面）を半透明で、近くにいる間だけ出す。
-    // 頭の上に名前の札（近くにいる間だけ。遠いほど大きくして読めるようにする）。list は RQ.ghost.frame() の結果。戦闘中は隠す（setBattle）
-    const HERO4 = ['warrior', 'wizard', 'monk', 'priest', 'valkyrie', 'elf', 'samurai', 'mercenary'], ghostObj = new Map(), GHOST_FRAMES = [['back', 0], ['back', 1], ['back', 2], ['front', 0]];
+    const ghostObj = new Map();
     function nameTag(text) {
       const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), fs = 40, font = `${fs}px DotGothic16, "Hiragino Sans", "Yu Gothic UI", sans-serif`;
       ctx.font = font; const w = Math.ceil(ctx.measureText(text).width) + 28; cv.width = w; cv.height = fs + 20; ctx.font = font;
@@ -1420,40 +1361,18 @@
     // ゴーストが主人公に重なって見失わないように（2026-10-22 ユーザー判断）：主人公の近く（前後左右 8〜14 m）・カメラと主人公の間（カメラから 6〜12 m）のゴーストは半透明（30〜40%）にして、名前の札も薄くする。
     // opt.spread（秒）：レースのスタート。9人が1か所に重ならないよう、道幅の中で横に少しずつずらして並べ、その秒数かけて左側通行の位置へ戻す（見た目だけ。タイムと順位は変えない）
     const ramp = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
-    // 旅人の絵の高さ：主人公の絵を基準（HERO_H）に、NPC の後ろ姿は rows（体の高さの基準）と body から決める（子どもは小さく、絵が体より高い NPC は絵の高さぶん）
-    const ghostH = id => { const a = SPR.get(id, 'back', 0), r = SPR.get('warrior', 'back', 0); return a.scale && r.scale && a.h ? HERO_H * (a.h * a.scale) / (r.h * r.scale) : HERO_H; };
-    // 3D の枠（2026-10-28 ユーザー判断：共有のゴーストをたくさん走らせ、近くだけ 3D にして負荷を低く保つ）。上限（CAP3＝5 人、軽い画面は 2 人）を、カメラに近い順に渡す。
-    // IN3 m より近い人がもらい、OUT3 m（IN3 より少し遠く＝行ったり来たりでちらつかない）より離れた人・見えなくなった人は手放す。枠が埋まっていても、いちばん遠い持ち主より STEAL m 以上近い人が来たら、その持ち主から回す。
-    // 作り直し（組み立て＋色違い）は重いので、作るのは 1 回の更新で 1 人・0.4 秒に 1 人まで。手放した 3D は、同じ見た目（職業と色違い）の人のために POOL3 個まで取っておく（同じ人が出たり入ったりしても作り直さない）
-    const CAP3 = light ? 2 : 5, IN3 = light ? 40 : 90, OUT3 = IN3 + (light ? 10 : 20), STEAL = 25, POOL3 = 4, pool3 = [], MAKE_GAP = 400; let made3At = -1e9;   // MAKE_GAP：新しく作るのは 0.4 秒に 1 人まで（作るのに 13〜90 ms。続けて作ってカクつかない）
-    const key3 = o => o.look + '|' + (o.variant || 0);
-    function release3(o) {
-      if (!o.h3) return;
-      if (o.on3) { o.sp.center.set(0.5, 0); o.on3 = false; o.sp.userData.set(0); }   // 板の絵に戻す（手放した 3D の絵を貼ったままにしない）
-      pool3.push({ key: key3(o), h3: o.h3 }); if (pool3.length > POOL3) pool3.shift().h3.dispose();
-      o.h3 = undefined; o.h3Drawn = false;
-      const st = root.__rq.ghost3d || (root.__rq.ghost3d = { made: 0, reused: 0, released: 0, ms: [] }); st.released++;
-    }
-    function assign3() {
-      const plan = root.RQ.ghost.slots3d([...ghostObj].map(([id, o]) => ({ id, has: !!o.h3, shown: !!o.shown, vis3: !!o.vis3, dd: o.dd == null ? 1e9 : o.dd, pri: !!o.pri })), { cap: CAP3, inD: IN3, outD: OUT3, steal: STEAL });   // pri：試練のペースメーカーは先に（決して消さない）
-      for (const id of plan.release) release3(ghostObj.get(id));
-      const want = plan.take != null ? ghostObj.get(plan.take) : null; if (!want) return;
-      const st = root.__rq.ghost3d || (root.__rq.ghost3d = { made: 0, reused: 0, released: 0, ms: [] }), k = pool3.findIndex(p => p.key === key3(want));
-      if (k >= 0) { want.h3 = pool3.splice(k, 1)[0].h3; st.reused++; return; }
-      const t0 = performance.now(); if (t0 - made3At < MAKE_GAP) return; made3At = t0;
-      want.h3 = root.RQ.hero3d.create(T, { heroH: HERO_H, heroId: want.look, shared: true, px: 96, variant: want.variant });
-      st.made++; st.ms.push(Math.round(performance.now() - t0)); if (st.ms.length > 50) st.ms.shift();   // テスト用：作った数・使い回した数・作るのにかかった ms
-    }
     function updateGhosts(list, t, opt = {}) {
       const nSlot = list.length;
       list.forEach((g, gi) => {
         let o = ghostObj.get(g.id);
         const on = g.show && zoomTo < 0.5;
-        if (!on) { if (o) { o.shown = false; o.sp.visible = false; o.tag.visible = false; if (o.glow) o.glow.visible = false; } return; }
+        if (!on) { if (o) { o.sp.visible = false; o.tag.visible = false; if (o.glow) o.glow.visible = false; } return; }
         if (!o) {
-          const look = HERO4.includes(g.hero) || (g.pacer && root.RQ.hero3d && root.RQ.hero3d.available(g.hero)) ? g.hero : HERO4[[...String(g.id)].reduce((a, c) => a + c.charCodeAt(0), 0) % 4], run2d = SPR.canRun(look);   // 走る絵（板の 4〜7）があるか。走るかどうかは、3D で描く主人公（8人とも）も（下の o.canRun。2026-10-28 試走 No.7・25）
-          const sp = billboard(look, [...GHOST_FRAMES, ...(run2d ? RUN_FRAMES : [])], ghostH(look), true); sp.material.opacity = 0.7; sp.material.depthWrite = false; sp.renderOrder = 2;
-          const tag = nameTag(g.name); tag.renderOrder = 3; o = { sp, tag, canRun: run2d, run2d, run: false, cyc: 0, look, variant: root.RQ.heroColors ? root.RQ.heroColors.pick({ name: g.name, hero: look }) : 0 }; ghostObj.set(g.id, o);   // 色違い（2026-10-28 ユーザー指示。game/herocolors.js）：旅人・ゴースト・ペースメーカーは名前と職業で 1〜3、自分の主人公は元の色
+          const look = cyclists.resolve(g.hero).sprite;
+          const sp = billboard(look, [['front', 0]], HERO_H, true);
+          sp.material.depthWrite = false; sp.renderOrder = 2;
+          const tag = nameTag(g.name); tag.renderOrder = 3;
+          o = {sp, tag}; ghostObj.set(g.id, o);
         }
         const now = performance.now() / 1000, dtr = o.at != null ? Math.min(0.5, now - o.at) : 1; o.at = now;
         const lv = g.hd ? laneVec(g.hd[0], -g.hd[1]) : null;   // 左側通行：進む向き（東・北 → x・z）の左へ。向きが分からない間は前のまま
@@ -1465,30 +1384,8 @@
         if (g.pacer && lv) { const k = 1 + (g.side || 0) / LANE; want = [-lv[0] * k, -lv[1] * k]; }   // 試練のペースメーカーは、主人公（左側通行の位置）の右側を走る。去る人は、さらに道の外（右）へよける
         o.off = follow(o.off, want, Math.min(1, dtr * 4));
         const p = lane(at3(g.lat, g.lon), o.off || [0, 0]); if (g.road != null) p.y += liftS(g.road, g.s);
-        // ゴーストの速さ（旅の時計 t で。2026-10-24）：主人公と同じく、時速 20 km 以上で走り、17 km 未満で歩く。歩きは前のとおり 0.55 巡り/秒
-        const dtg = o.tg != null ? Math.max(0, t - o.tg) : 0; o.tg = t;
-        if (dtg > 0 && dtg < 2 && o.pp) { const inst = Math.min(80, Math.hypot(p.x - o.pp.x, p.z - o.pp.z) / dtg * 3.6); o.kmh = o.kmh == null ? inst : o.kmh + (inst - o.kmh) * Math.min(1, dtg * 2); }
-        o.pp = { x: p.x, z: p.z };
-        // 3D で描けるか：3D がオンのとき。後ろ姿の 2D の絵が無い見た目（SPR.hasBack）は、3D を切っても 3D の枠に入れる（板にできないので。2026-11-05 ユーザー判断「1a」）
-        o.ok3 = !!(root.RQ.hero3d && root.RQ.hero3d.available(o.look) && (root.RQ.hero3d.enabled || !SPR.hasBack(o.look))); o.pri = !!g.pacer;
-        o.canRun = GT.canRunAs({ run2d: o.run2d, use3d: o.ok3 });   // 3D を切ったら、板の走る絵がある人と、3D のままの人だけ
-        o.run = GT.running(o.run, o.kmh || 0, o.canRun);
-        o.cyc += (o.run ? GT.runRate(o.kmh) : 2.2 / 4) * dtg;
-        o.sp.visible = true; pose(o.sp, p, g.face === 'front' ? 0 : o.cyc, g.face !== 'front', o.run ? runAmp() : 1);   // 主人公と同じ（走りも1歩に1回、小さく）
-        if (!o.on3) o.sp.userData.set(g.face === 'front' ? 3 : o.run && o.run2d ? 4 + GT.RUN[Math.floor(o.cyc * 4) % 4] : WALK[Math.floor(o.cyc * 4) % 4]);
-        // 3D のゴースト（2026-10-26 ユーザー判断）：主人公4人のローポリで走る（記録の職業のモデル）。描く道具は全員で共有。近くのぶんだけ毎フレーム描き、遠くは間引く。人数の上限（軽い画面は 2 人）を超えたぶんは 2D の板
-        { const vis3 = o.ok3, dd = camera.position.distanceTo(o.sp.position);
-          o.shown = true; o.dd = dd; o.vis3 = vis3;   // 3D の枠は、下の assign3（近い順）が渡したり手放したりする
-          const dv = o.dir || [0, 1]; if (g.hd) { o.dir = [g.hd[0], -g.hd[1]]; } else if (o.ppx != null && Math.hypot(p.x - o.ppx, p.z - o.ppz) > 0.01) o.dir = [p.x - o.ppx, p.z - o.ppz]; o.ppx = p.x; o.ppz = p.z;
-          if (vis3 && o.h3 && dd < OUT3) {
-            o.fr = (o.fr || 0) + 1; if (dd < 30 || o.fr % 3 === 0 || !o.h3Drawn) {
-              const d2 = o.dir || dv, C = Math.atan2(camera.position.x - p.x, camera.position.z - p.z), kk = o.kmh || 0, cr = o.run ? GT.runRate(kk) : 2.2 / 4;
-              o.h3.draw(kk < 1 ? 'stand' : o.run ? 'run' : 'walk', o.cyc, Math.atan2(d2[0], d2[1]) - C, { hemi, sun, C }, kk / 3.6 / cr); o.h3Drawn = true;
-            }
-            o.sp.material.map = o.h3.tex; o.sp.material.rotation = 0; o.sp.center.set(0.5, o.h3.pad); o.sp.scale.set(o.h3.w, o.h3.h, 1); o.sp.position.copy(p).add(new T.Vector3(0, 0.6 * HS, 0)); o.on3 = true;
-          } else if (o.on3) { o.sp.center.set(0.5, 0); o.on3 = false; o.sp.userData.set(g.face === 'front' ? 3 : 0); }
-        }
-        (root.__rq.ghostGait || (root.__rq.ghostGait = {}))[g.id] = { run: o.run, kmh: o.kmh, canRun: o.canRun, h3: !!o.h3, on3: !!o.on3, look: o.look, variant: o.h3 ? o.h3.variant : 0 };   // テスト用
+        o.sp.position.copy(p);
+        if (!street) o.sp.position.y += 0.6 * HS;
         if (!light) { if (!o.glow) o.glow = makeGlow(); const dc = camera.position.distanceTo(o.sp.position); placeGlow(o.glow, p.x, p.y - 0.2 * HS, p.z, 5.5 * HS, dc > 70 ? 0 : (g.pacer ? 0.5 * g.alpha : 0.4) * glowK * (1 - Math.max(0, (dc - 45) / 25))); }
         const dh = Math.hypot(p.x - heroAt.x, p.z - heroAt.z), near = Math.min(ramp(dh, 8, 14), ramp(camera.position.distanceTo(o.sp.position), 6, 12));   // 主人公・カメラに近いほど薄く
         const dcam = camera.position.distanceTo(o.sp.position);
@@ -1505,19 +1402,12 @@
         { const nk = ramp(dcam, 3.5 * HS, 7.5 * HS); o.sp.material.opacity *= nk; o.sp.visible = nk > 0.03; o.tag.material.opacity *= ramp(dcam, 6 * HS, 10 * HS); if (o.glow && nk < 0.03) o.glow.visible = false; }
         if (g.fade != null && g.fade < 1) { o.sp.material.opacity *= g.fade; o.tag.material.opacity *= g.fade; if (o.glow) o.glow.material.opacity *= g.fade; o.sp.visible = o.sp.visible && g.fade > 0.02; }   // 出会う旅人が前後を入れ替えて離れたあと、数秒かけて薄くして消す（encounters.js。2026-10-28 ユーザー指示）
         o.tag.visible = !!g.tag && o.tag.material.opacity > 0.01;
-        // 後ろ姿の 2D の絵が無い見た目（SPR.hasBack。エルフ・ワルキューレ・侍・傭兵）のゴーストは、3D を切っても 3D の枠に入れ（上の ok3）、3D で描いていない間
-        // （3D の人数の上限を超えた・3D を作っている途中）は板を出さずに消す（コードの仮の絵を出さない。2026-11-05 ユーザー判断「1a」）。名前の札・足もとの明かりも一緒に消す。
-        // 試練のペースメーカーは先に枠に入れる（ghost.js の slots3d の pri）ので消えない
-        o.noBoard = !o.on3 && !SPR.hasBack(o.look);
-        if (o.noBoard) { o.sp.visible = false; o.tag.visible = false; if (o.glow) o.glow.visible = false; }
-        { const gg = root.__rq.ghostGait && root.__rq.ghostGait[g.id]; if (gg) { gg.hidden = !!o.noBoard; gg.alpha = +o.sp.material.opacity.toFixed(2); gg.blk = +(o.blk || 0).toFixed(2); gg.dh = +dh.toFixed(1); gg.dcam = +dcam.toFixed(1); } }   // テスト用：濃さと、主人公を隠している度合い
         if (g.tag) { const d = Math.max(1, camera.position.distanceTo(o.sp.position)), sz = Math.min(Math.max(0.9 * HS, d * 0.04), d * 0.09); o.tag.position.copy(o.sp.position).add(new T.Vector3(0, HERO_H + sz * 0.6, 0)); o.tag.scale.set(sz * o.tag.userData.ar, sz, 1); }
       });
       if (ghostObj.size > list.length) {   // 一覧から消えた旅人（出会って離れた人）の板と札を片づける
         const keep = new Set(list.map(g => g.id));
-        for (const [id, o] of ghostObj) if (!keep.has(id)) { scene.remove(o.sp); scene.remove(o.tag); if (o.h3) release3(o); if (o.glow) { scene.remove(o.glow); o.glow.material.dispose(); } o.sp.material.dispose(); o.tag.material.map.dispose(); o.tag.material.dispose(); ghostObj.delete(id); }   // 絵（主人公と共有）は片づけない
+        for (const [id, o] of ghostObj) if (!keep.has(id)) { scene.remove(o.sp); scene.remove(o.tag); if (o.glow) { scene.remove(o.glow); o.glow.material.dispose(); } o.sp.material.dispose(); o.tag.material.map.dispose(); o.tag.material.dispose(); ghostObj.delete(id); }   // 絵（主人公と共有）は片づけない
       }
-      assign3();
     }
     // 道端の NPC（2026-10-22 ユーザー要望）：会話の相手が、道の左か右のふち（道の外）に正面を向いて立つ。霧の中から近づくと見えてくる。
     // o：{ char, lat, lon, hd：[東, 北]（道の向き）, side：1＝左・-1＝右 }。null で片づける。戦闘中は隠す（世界の側が片づける）

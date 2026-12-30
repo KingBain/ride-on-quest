@@ -74,11 +74,11 @@ function boot() {
   if (city) {
     try {
       const prior=JSON.parse((city.tour && window.localStorage.getItem('rq.montreal.aq-b39a483b7c14b2bf.rq.settings')) || window.localStorage.getItem('rq.settings') || '{}');
-      for (const key of ['rider','mass','ftp','powerScale','hrMax','effect','rideHero','hero3d','gfx','dots','units','bgmOn','bgmVol','sfxOn','sfxVol','sfxType','sfxCue'])
+      for (const key of ['rider','mass','ftp','powerScale','hrMax','effect','rideHero','cyclist','gfx','dots','units','bgmOn','bgmVol','sfxOn','sfxVol','sfxType','sfxCue'])
         if (Object.hasOwn(prior,key)) preferences[key]=prior[key];
     } catch (_) {}
   }
-  const settings = Object.assign({ hero3d: true, minutes: 60, difficulty: 'normal', effect: 50, powerScale: 100, dots: 540, rideHero: 'warrior', rideMode: 'grade', ergPct: 65, ergOn: true, courseId: 'around', playerName: '', weekGoal: 'c4', photos: true, gfx: (RQ.platform.kind === 'web' && matchMedia('(pointer: coarse)').matches) ? 'light' : 'normal', shareUrl: RQ.shareCfg.DEFAULT_URL, shareAuto: false, reportMode: 'local', bgmVol: 70, sfxVol: 80, sfxType: true, sfxCue: true }, RQ.scenes.soundSettings(loadJSON(SETTINGS_KEY, preferences)));   // 音：前のミュートは BGM・効果音のオフに読み替える
+  const settings = Object.assign({ minutes: 60, difficulty: 'normal', effect: 50, powerScale: 100, dots: 540, rideHero: 'warrior', rideMode: 'grade', ergPct: 65, ergOn: true, courseId: 'around', playerName: '', weekGoal: 'c4', photos: true, gfx: (RQ.platform.kind === 'web' && matchMedia('(pointer: coarse)').matches) ? 'light' : 'normal', shareUrl: RQ.shareCfg.DEFAULT_URL, shareAuto: false, reportMode: 'local', bgmVol: 70, sfxVol: 80, sfxType: true, sfxCue: true }, RQ.scenes.soundSettings(loadJSON(SETTINGS_KEY, preferences)));   // 音：前のミュートは BGM・効果音のオフに読み替える
   Object.assign(settings, saveMap.settings(settings));
   if (RQ.shareCfg.migrate(settings)) saveJSON(SETTINGS_KEY, settings);
   // 単位（2026-10-24 ユーザー判断）：設定で選んでいなければ言語で決める（日本語＝km、英語＝mi）。中の値は SI のまま。体重も中では kg
@@ -139,9 +139,10 @@ function boot() {
   $('#bgm-on').checked = settings.bgmOn; $('#sfx-on').checked = settings.sfxOn; $('#bgm-vol').disabled = !settings.bgmOn; $('#sfx-vol').disabled = !settings.sfxOn;
   $('#sfx-type').checked = !!settings.sfxType; $('#sfx-cue').checked = !!settings.sfxCue;
   RQ.music.setVolumes(settings); RQ.sfx.setOptions(settings);   // 音（renderer/audio/）：BGM と効果音の音量は別々。会話の音と合図は別に止められる。保存は rq.settings
-  if (!D.HEROES[settings.rideHero]) settings.rideHero = D.HERO_ORDER[0];   // 職業を変える前の設定
-  // あとから出す主人公（D.HERO_LATER。2026-11-12 ユーザー判断 12b）を選んでいた設定は、戦士に戻す（記録・レベル・勲章は消さない）
-  for (const k of ['rideHero', 'trialHero']) if (settings[k] && !D.HERO_PLAY.includes(settings[k])) { settings[k] = D.HERO_PLAY[0]; saveJSON(SETTINGS_KEY, settings); }
+  if (city) RQ.cyclists.select(settings, settings.cyclist);
+  for (const k of ['rideHero','trialHero']) {
+    if (settings[k] && !D.HERO_PLAY.includes(settings[k])) settings[k] = D.HERO_PLAY[0];
+  }
   function saveSettings() {
     Object.assign(settings, { ftp: +$('#ftp').value, hrMax: +$('#hr-max').value || 185, difficulty: $('#difficulty').value, weekGoal: $('#week-goal').value, gfx: $('#gfx').value, photos: $('#photos').checked, effect: +$('#effect').value, dots: +$('#dots').value, playerName: nameNow(), shareUrl: RQ.shareCore.baseUrl($('#share-url').value) || '', shareAuto: $('#share-auto').checked, reportMode: $('#report-mode').value === 'server' ? 'server' : 'local',
       bgmVol: +$('#bgm-vol').value, sfxVol: +$('#sfx-vol').value, bgmOn: $('#bgm-on').checked, sfxOn: $('#sfx-on').checked, sfxType: $('#sfx-type').checked, sfxCue: $('#sfx-cue').checked, ergOn: $('#erg-on').checked });
@@ -555,10 +556,6 @@ function boot() {
   const DBG_HOUR = (() => { try { const v = new URLSearchParams(location.search).get('dbghour'); return v != null && v !== '' && isFinite(+v) ? ((+v % 24) + 24) % 24 : null; } catch (_) { return null; } })();
   if (DBG_HOUR != null) window.__rq.hour = DBG_HOUR;
   function hourReset() { window.__rq.hour = DBG_HOUR; RQ.tod.sec = todStart(); }
-  // 主人公の表示：3D か、ドット絵の板（軽い）か。既定は 3D（2026-10-26 ユーザー判断）。2026-11-12 ユーザー判断 6a で、一時停止の窓の「主人公：3D（試し）」から設定の窓へ移した
-  RQ.hero3d.enabled = settings.hero3d !== false;
-  $('#hero3d-sel').value = RQ.hero3d.enabled ? '3d' : '2d';
-  $('#hero3d-sel').onchange = () => { RQ.hero3d.enabled = $('#hero3d-sel').value !== '2d'; settings.hero3d = RQ.hero3d.enabled; saveJSON(SETTINGS_KEY, settings); };
   // タッチの画面（ブラウザ版の iPad など）：Esc の代わりの一時停止のボタン（走っている間だけ出す）と、分かれ道の矢印を押して曲がる向きを選ぶ（Space の代わり）
   $('#b-pause').onclick = () => setPaused(true);
   screen.addEventListener('click', e => {
@@ -639,36 +636,19 @@ function boot() {
     // ブラウザ版はタブを閉じられないことが多いので出さない（RQ.platform.quit が無い）
     if (RQ.platform.quit) { const qb = el('button', 'free-btn quit-btn'); qb.textContent = t('sel.quit'); qb.onclick = () => RQ.platform.quit(); mrow.appendChild(qb); }
     wrap.appendChild(mrow);
-    // 挑戦者：4人ずつ「1 2」のページで切り替える（2026-10-27 ユーザー判断。コースを選ぶ画面と同じ形）。2ページ目の残りの枠は、まだ選べない主人公（Coming soon。村人の正面の絵を暗くして出す）
-    const pageRow = el('div', 'minutes hero-pages'), row = el('div', 'heroes');
-    const slots = [...D.HERO_PLAY, ...HERO_SOON.map(id => ({ soon: id }))], pages = Math.ceil(slots.length / HERO_PER);
-    function heroPageShow(n) {
-      heroPage = n; row.innerHTML = '';
-      pageRow.querySelectorAll('button').forEach((x, i) => x.classList.toggle('on', i === n));
-      for (const s of slots.slice(n * HERO_PER, (n + 1) * HERO_PER)) {
-        if (s.soon) {
-          const card = el('div', 'win hero-card soon');
-          card.innerHTML = `<img alt=""><div class="name">${(D.HEROES[s.soon] || RQ.talks.NPCS[s.soon] || { n: '' }).n}</div><div class="plan">Coming soon</div>`;   // 枠の絵は、その主人公自身の正面の絵を暗くして
-          U.setSprite(card.querySelector('img'), s.soon, 'front', 0, 0.85);
-          row.appendChild(card); continue;
-        }
-        const id = s, h = D.HEROES[id];
-        const card = el('div', 'win hero-card ' + h.sp);
-        const hp = heroProg(id);
-        const pn = D.PLANS[h.plan].n;
-        card.innerHTML = `<img alt=""><div class="name">${h.n}</div><div class="plan">${pn.length >= 7 ? `<span class="long">${pn}</span>` : pn}</div>`
-          + `<div class="lv">${hp.round > 1 ? t('sel.legend') : ''}${t('ui.level')} ${hp.level}${t('ui.sep')}${D.PHASES[hp.level - 1]}<br>${t('sel.toBoss', { m: toBoss(hp) })}</div>`
-          + `<div class="card-buttons"><button class="go">${t('sel.go')}</button></div>`;
-        U.setSprite(card.querySelector('img'), id, 'front', 0, 0.85);
-        card.onclick = () => showCourses({ mode: 'quest', hero: id });   // カードのどこを押しても、コースを選ぶ画面へ（2026-10-22 ユーザー判断。［旅に出る］はキーで選ぶとき用に残す）
-        row.appendChild(card);
-      }
+    const row = el('div', 'heroes');
+    for (const id of D.HERO_PLAY) {
+      const h = D.HEROES[id];
+      const card = el('div', 'win hero-card ' + h.sp);
+      const hp = heroProg(id);
+      const pn = D.PLANS[h.plan].n;
+      card.innerHTML = `<img alt=""><div class="name">${h.n}</div><div class="plan">${pn.length >= 7 ? `<span class="long">${pn}</span>` : pn}</div>`
+        + `<div class="lv">${hp.round > 1 ? t('sel.legend') : ''}${t('ui.level')} ${hp.level}${t('ui.sep')}${D.PHASES[hp.level - 1]}<br>${t('sel.toBoss', { m: toBoss(hp) })}</div>`
+        + `<div class="card-buttons"><button class="go">${t('sel.go')}</button></div>`;
+      U.setSprite(card.querySelector('img'), id, 'front', 0, 0.85);
+      card.onclick = () => showCourses({ mode: 'quest', hero: id });   // カードのどこを押しても、コースを選ぶ画面へ（2026-10-22 ユーザー判断。［旅に出る］はキーで選ぶとき用に残す）
+      row.appendChild(card);
     }
-    for (let i = 0; i < pages; i++) { const b = el('button', 'min page-btn'); b.textContent = String(i + 1); b.onclick = () => heroPageShow(i); pageRow.appendChild(b); }
-    if (pages < 2) pageRow.hidden = true;
-    heroPageShow(Math.min(heroPage, pages - 1));
-    pageRow.querySelectorAll('button').forEach((b, i) => { const f0 = b.onclick; b.onclick = () => { f0(); fitSelect(wrap); }; });
-    wrap.appendChild(pageRow);
     wrap.appendChild(row);
     wrap.appendChild(el('p', 'hint', t(touchOnly() ? 'sel.hintTouch' : 'sel.hint')));   // 指で押す画面では「Esc で一時停止」を出さない（B8）
     const recs = loadJSON(RECORD_KEY, []);
@@ -716,9 +696,6 @@ function boot() {
     if (!fits()) set(1);   // 小さくしても入らない（スマホの縦・横）：縮めても得が無いので元の大きさに戻し、縦にずらして見る
   }
 
-  // 主人公選びのページ（2026-10-27 ユーザー判断）：1ページ 4 人。HERO_SOON はまだ選べない枠（村人の絵 assets/npc/*.png を暗くして「Coming soon」）
-  const HERO_PER = 4, HERO_SOON = D.HERO_LATER;   // まだ選べない枠＝あとから出す主人公（data.js の HERO_LATER。2026-11-12 ユーザー判断 12b。2026-10-27〜11-12 は空だった）
-  let heroPage = 0;
   // 今日の時間（15分刻み）を選ぶ列
   function minutesRow() {
     const mrow = el('div', 'minutes');
@@ -1480,7 +1457,7 @@ function boot() {
       const recent = outing.parts.flatMap(p => p.facts?.monsters || []);
       encounter = city.hunt([...won, ...recent], net.roads[start.road]);
     }
-    const cyclist = city ? RQ.cyclists.rider(run?.cyclist ?? settings.cyclist) : null;
+    const cyclist = RQ.cyclists.resolve(null, heroId);
     run = C.createRun({ heroId, minutes, encounter, prog: heroProg(heroId), talkLog, cont: true, areaNow: areaNow(start) });
     if (cyclist) run.cyclist = cyclist.id;
     run.mark = mark();
@@ -1490,7 +1467,7 @@ function boot() {
     beginQuest(heroId, minutes, start);
     const st = start || (world && (e => ({ road: e.road, s: e.s, dir: e.dir }))(world.extras())) || RQ.roadnet.courseStart(net, courseOf(settings.courseId), 'right');
     swap(null); endWorld();
-    world = RQ.world.create(screen, { net, start: st, current, heroId, dots: dotsNow(), ghosts: [], encounters: city ? null : RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
+    world = RQ.world.create(screen, { net, start: st, current, heroId, cyclist: run.cyclist, dots: dotsNow(), ghosts: [], encounters: city ? null : RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
     nextSegment();
   }
   // 最後のまとめ：区切りが1つだけなら今までのまとめ（旅・フリーライド）、2つ以上なら合算のまとめ
@@ -1701,6 +1678,7 @@ function boot() {
     { const nb = badgesAfter(o, tr, recs, up); if (nb.length) game.push([t('badge.new'), nb.map(id => `${RQ.badges.BADGES.find(b => b.id === id).sym} ${t('badge.' + id)}`).join('　')]); }   // 新しく取った勲章
     saveGhost(o);
     saveRideMetrics(rec.samples, rec.t0, ftp, o.kind || null);   // 月のレポート（試作）の走りの数値
+    const reportRider = RQ.cyclists.resolve(run?.cyclist, o.hero || settings.rideHero);
     const samples = rec.samples, dist = rec.dist, startMs = rec.t0, stravaText = o.stravaText(tr) + '\n' + t('sum.stravaLink', { url: RQ.pages.play });   // 説明の終わりに紹介ページ（2026-10-25 ユーザー要望）
     const storyP = askStory(o, tr, samples, dist).then(story => (story ? RQ.storyFacts.withStory(stravaText, story) : null));   // 冒険記入りの文（届かなければ null）
     const fitDesc = text => text.split('\n').slice(2).filter(Boolean).join(' / ');
@@ -1708,7 +1686,7 @@ function boot() {
     const clearAfter = save => RES.saveThenClear(LS, startMs, save);
     const fitness = { series: RQ.fitness.series(recs), weekly: RQ.fitness.weekly(recs), now: RQ.fitness.now(recs) };   // 体力の推移（今日の旅も入れて）
     swap(RQ.views.summary(screen, {
-      cyclist: city && settings.cyclist, hero: o.hero,
+      cyclist: reportRider.id,
       onAgain: city?.tour && o.story?.kind === 'ride' ? () => askTrainer(() => startRide(o.course, o.ghost.side)) : null,
       stravaText, title: o.title, sub: o.sub(tr), samples, ftp, hrMax: settings.hrMax || 185, rider: RQ.ui.riderKg(), dist, king, game, fitness, onBack: showSelect }));
     { const sv = view; storyP.then(text => { if (text && sv.setStravaText) { sv.setStravaText(text); window.__rq.storyText = text; } }); }
@@ -1968,6 +1946,7 @@ function boot() {
     if (snap.talkLog && typeof snap.talkLog === 'object') Object.assign(talkLog, snap.talkLog);
     trialHero = snap.trialHero || null; trialInfo = snap.trialInfo || null; trialStart = snap.trialStart || null;
     run = snap.run ? RES.unpackRun(snap.run, { talkLog, areaNow: areaNow(snap.pos) }) : null;
+    if (city && run) run.cyclist = RQ.cyclists.resolve(run.cyclist, run.heroId).id;
   }
   // ここまでを保存する：一時停止の「終わる」と同じ道（まとめ・FIT・写真は無し・キャラの進み）
   function resumeSave(snap) {
