@@ -28,6 +28,7 @@
     { id: 'elite', g: 'battle', sym: '⚔' },
     { id: 'trial', g: 'train', sym: '♕' },
     { id: 'ftpUp', g: 'train', sym: '↑' },
+    { id: 'ride5', g: 'train', sym: '◷' },
     { id: 'ride2h', g: 'train', sym: '◷', need: 120 },
     { id: 'km100', g: 'train', sym: '∞', need: 100 },
     { id: 'km1000', g: 'train', sym: '∞', need: 1000 },
@@ -82,7 +83,7 @@
       streak3: p.streak3 >= 3, streak7: p.streak7 >= 7, streak30: p.streak30 >= 30, goal1: p.goal1 > 0, goal4: p.goal4 >= 4,
       quest1: !!f.questDone, boss1: c.bossWins >= 1, boss10: c.bossWins >= 10, heroes4: c.heroes.length >= 4, legend: !!f.legend,
       crit100: c.crits >= 100, crit1000: c.crits >= 1000, star1000: c.stars >= 1000, perfect: !!f.perfect, elite: c.eliteWins >= 1,
-      trial: !!f.trial, ftpUp: !!f.ftpUp, ride2h: p.ride2h >= 120 || (f.sec || 0) >= 7200, km100: p.km100 >= 100, km1000: p.km1000 >= 1000,
+      ride5: !!f.freeRide && f.sec >= 300, trial: !!f.trial, ftpUp: !!f.ftpUp, ride2h: p.ride2h >= 120 || (f.sec || 0) >= 7200, km100: p.km100 >= 100, km1000: p.km1000 >= 1000,
       gain10k: c.gain >= 10000, island: !!f.islandLoop, allRoads: c.roads.length >= roadsTotal, race3: f.raceRank != null && f.raceRank <= 3,
     };
     const day = f.day || H.dayKey(now), fresh = [];

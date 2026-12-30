@@ -12,6 +12,34 @@
     return b;
   }
 
+  RQ.monsterToggle = function (settings, save) {
+    const toggle = button(RQ.i18n.t('hunt.off'), () => {
+      settings.noMonsters = !settings.noMonsters;
+      toggle.refresh();
+      save();
+    }, 'no-monsters');
+    toggle.refresh = () => toggle.setAttribute('aria-pressed', !!settings.noMonsters);
+    toggle.refresh();
+    return toggle;
+  };
+
+  RQ.huntOptions = function (settings, save) {
+    const hunts = element('div', 'mt-nav hunt-options');
+    const frequency = element('select', '');
+    frequency.setAttribute('aria-label', RQ.i18n.t('hunt.frequency'));
+    for (const id of ['low', 'normal', 'high']) {
+      frequency.add(new Option(RQ.i18n.t('hunt.' + id), id));
+    }
+    frequency.value = settings.huntFrequency || 'normal';
+    frequency.disabled = !!settings.noMonsters;
+    frequency.onchange = () => { settings.huntFrequency = frequency.value; save(); };
+    hunts.append(RQ.monsterToggle(settings, () => {
+      frequency.disabled = settings.noMonsters;
+      save();
+    }), frequency);
+    return hunts;
+  };
+
   RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page, badges}) {
     const fr = RQ.i18n.lang === 'fr';
     const {tour, net} = RQ.montreal;
@@ -133,7 +161,7 @@
         options.append(summary, minutes(), loads);
         options.addEventListener('click', update);
         update();
-        panel.prepend(options);
+        panel.prepend(options, RQ.huntOptions(settings, save));
       }
       menu.append(left, panel);
       refresh();

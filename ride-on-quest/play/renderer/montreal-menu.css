@@ -90,3 +90,11 @@ img.mt-art { background:none; object-fit:contain }
 .book-tabs ~ .col-hero .col-items { grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); row-gap:12px }
 .book-tabs ~ .col-hero .col-n, .book-tabs ~ .col-hero .col-d { font-size:clamp(13px,2.7cqh,18px) }
 .book-tabs ~ .col-hero .locked .col-n { color:#c0b7de }
+
+.hunt-options { flex-wrap:wrap }
+.hunt-options select { font:inherit; color:#ffebad; background:#241d3e; border:2px solid #ac8763; padding:.25em }
+.hunt-options select:disabled { opacity:.5 }
+#stage button.no-monsters[aria-pressed="true"] { background:#ffe18d; color:#281933 }
+.no-monsters[aria-pressed="true"]::before { content:"✓ " }
+.ride.hunting > :not(.ride3d) { visibility:hidden }
+.ride-medal { position:absolute; z-index:6; top:23%; left:50%; transform:translateX(-50%); color:#ffe18d; pointer-events:none; text-align:center; max-width:80% }

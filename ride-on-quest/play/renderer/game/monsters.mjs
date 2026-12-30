@@ -59,3 +59,9 @@ export function pick(roster, won, road, rng = Math.random) {
   const choices = nearby.length && rng() < .45 ? nearby : pool;
   return choices[Math.floor(rng() * choices.length)];
 }
+
+export function installHunts(data, fr) {
+  const roster = monsters(fr);
+  for (const enemy of roster) data.ENEMIES[enemy.id] = enemy;
+  return { roster, hunt: (won, road) => encounterFor(pick(roster, won, road), fr) };
+}

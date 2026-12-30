@@ -123,6 +123,42 @@
       if (before > 0 && hold === 0) { opts.onGo && opts.onGo(); setTimeout(() => { cd.hidden = true; }, 900); }
     }
 
+    let battle = null, layer = null, medalTime = 0;
+    const host = q('.ride');
+    const medal = U.el('div', 'win ride-medal');
+    medal.hidden = true;
+    medal.setAttribute('role', 'status');
+    host.append(medal);
+    function clearBattle() {
+      if (!layer) return;
+      layer.replaceChildren();
+      layer.remove();
+      layer = battle = null;
+      host.classList.remove('hunting');
+      v3?.setBattle(false);
+      U.setBg(v3 ? null : 'islandMap');
+    }
+    function eventsTick(dt) {
+      if (battle) { battle.tick(dt); return; }
+      if (medalTime > 0 && (medalTime -= dt) <= 0) medal.hidden = true;
+      const label = opts.events.medal();
+      if (label) {
+        medal.textContent = label;
+        medal.hidden = false;
+        medalTime = 5;
+      }
+      if (!medal.hidden) return;
+      const duel = opts.events.hunt(ride, v);
+      if (!duel) return;
+      layer = U.el('div', 'layer');
+      screen.append(layer);
+      host.classList.add('hunting');
+      v3?.setBattle(true);
+      battle = root.RQ.views.battle(layer, duel.setup, {
+        cyclist: o.cyclist,
+        onEnd(result) { clearBattle(); duel.finish(result); }
+      });
+    }
     function tick(dt, _now, draw = true) {   // draw：false なら 3D を描かない（app.js の時計が追いつく途中・隠れている間。2026-11-11 見直し A2）
       if (ended) return;
       if (race && hold > 0) {
@@ -136,7 +172,9 @@
       // 速さは本物の勾配で（1回で大きく進む早送りのときは細かく分ける）
       for (let k = Math.ceil(dt / 0.05), h = dt / k; k > 0; k--) v = Math.min(RD.MAX_SPEED, root.RQ.phys.physStep(v, S.power, info.grade, mass, h));
       if (S.power > 0) v = Math.max(v, root.RQ.data.TUNE.minKmh / 3.6);   // 漕いでいる間は、急な坂でも最低 1 km/h（data.js の TUNE.minKmh）
-      if (erg) U.load({ erg: Math.round(U.ftp() * pct / 100) }, dt); else TR.setGrade(info.grade * o.effect);
+      if (!battle) {
+        if (erg) U.load({ erg: Math.round(U.ftp() * pct / 100) }, dt); else TR.setGrade(info.grade * o.effect);
+      }
       const moving = S.power >= 10 || S.cad >= 20;
       for (const e of RD.step(ride, dt, v)) {
         if (e.type === 'place' || (e.type === 'road' && e.show !== false)) { if (!race) place(e.name); }
@@ -147,6 +185,7 @@
         }
       }
       if (v3) v3.update(ride, dt, moving, S.cad, v, draw);   // v：速さ（m/s。主人公の歩き・走りの切り替え）
+      if (opts.events) eventsTick(dt);
       talkTick(dt);
       if (race) {   // レースの相手（同じ時計で）。順位だけを出す
         const me = RD.info(ride);
@@ -173,12 +212,15 @@
     }
 
     return {
-      kind: 'ride',
+      get kind() { return battle ? 'battle' : 'ride'; },
+      canSkip: () => battle?.canSkip(),
+      skip: () => battle?.skip(),
       tick,
       holding: () => hold > 0,   // レースのカウントダウン中（記録は始めない）
       rankNow: () => (race ? rank : null),   // テスト用
       raceGoal: () => (race ? race.su.goal : null),
       key(e) {
+        if (battle) return battle.key(e);
         if (e.key === 'Enter' && talk) { if (!(stopType && stopType())) nextLine(); e.preventDefault(); return; }   // 会話：出している途中なら全部出し、出しきっていれば次の行へ
         if (!erg) return; if (e.key === 'ArrowRight' || e.key === 'ArrowUp') stepErg(1); else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') stepErg(-1); else return; e.preventDefault(); },
       ergPct: () => (erg ? pct : null),   // テスト用
@@ -209,8 +251,8 @@
       canReverse: () => RD.canReverse(ride), reverseWait: () => RD.reverseWait(ride),
       reverse: () => { if (!RD.reverse(ride)) return false; v = RD.speedAfterReverse(v); if (side) side.clear(); if (v3 && v3.uturn) v3.uturn(); return true; },
       ghostsNow: () => gframe, ghostList: race ? race.ghosts : o.ghosts,   // テスト用
-      extras() { const i = RD.info(ride); return { lat: i.lat, lon: i.lon, alt: Math.round(i.ele * 10) / 10, v, lapKey: 'ride', road: i.road, s: Math.round(i.s), dir: i.dir }; },
-      dispose() { ended = true; turn.dispose(); if (v3) v3.dispose(); },
+      extras() { const i = RD.info(ride); return { lat: i.lat, lon: i.lon, alt: Math.round(i.ele * 10) / 10, v, lapKey: battle ? 'battle' : 'ride', road: i.road, s: Math.round(i.s), dir: i.dir }; },
+      dispose() { ended = true; clearBattle(); turn.dispose(); if (v3) v3.dispose(); },
     };
   }
 
