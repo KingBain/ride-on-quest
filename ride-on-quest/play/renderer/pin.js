@@ -9,7 +9,7 @@ let english = false;
 try { english = window.localStorage.getItem('rq.lang') === 'en'; } catch (_) {}
 if (english) {
   document.documentElement.lang = 'en';
-  document.title = 'Ride on Quest | PIN';
+  document.title = 'Vélo 514 | PIN';
   if (pin.form.id === 'play') {
     pin.placeholder = 'PIN';
     pin.setAttribute('aria-label', 'Enter your four-digit PIN');

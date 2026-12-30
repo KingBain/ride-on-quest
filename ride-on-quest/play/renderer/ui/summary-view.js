@@ -19,7 +19,7 @@
     U.setBg(null);
     screen.innerHTML = `
       <div class="report">
-        <div class="report-head"><div class="brand"><img class="logo-sm" src="${U.A}ui/logo.webp" alt="Ride on Quest"><div class="subtitle-sm">${t('sum.subtitle')}</div></div><div class="grow"><h2>${o.title}</h2><div class="sub">${o.sub}</div></div>
+        <div class="report-head"><div class="brand"><strong>Vélo 514</strong><div class="subtitle-sm">${t('sum.subtitle')}</div></div><div class="grow"><h2>${o.title}</h2><div class="sub">${o.sub}</div></div>
           <div class="report-buttons"><button class="shot">${t('sum.shot')}</button><button class="back">${t('practice.select')}</button></div></div>
         <div class="dl-top" data-noshot hidden><button class="dl-btn"></button><span class="dl-msg"></span></div>
         <div class="copy-top" data-noshot><span class="copy-note"></span></div>

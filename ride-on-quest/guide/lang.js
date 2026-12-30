@@ -3,7 +3,7 @@
   function show(lang) {
     const root = document.documentElement;
     root.lang = root.dataset.lang = lang;
-    document.title = document.querySelector(`article[lang="${lang}"] h1`).textContent + ' · Ride on Quest';
+    document.title = document.querySelector(`article[lang="${lang}"] h1`).textContent + ' · Vélo 514';
     buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang)));
   }
   let lang;

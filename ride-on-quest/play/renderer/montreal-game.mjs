@@ -1,3 +1,4 @@
+import {corridors} from '../montreal/crossings.mjs';
 import {installHunts} from './game/monsters.mjs';
 import {climate,seasonSettings} from '../montreal/seasons.mjs';
 import {loadTerrain} from './ui/montreal-view3d.mjs';
@@ -87,7 +88,8 @@ export async function loadGame(RQ,T) {
   RQ.mapData=map;
   RQ.data.WORLD.island='Montréal';
   const environment=climate({});
-  RQ.montreal={roster,hunt,encounter,net,grid,seasonSettings,
+  const islandRoutes = [{id:'tour', name:'Tour de l’île'}, ...corridors.map(([id,name]) => ({id,name}))];
+  RQ.montreal={roster,hunt,encounter,net,grid,seasonSettings,islandRoutes,
     applySettings(settings){Object.assign(environment,climate(settings));},
     groundAt:(x,z)=>groundAt(grid,x,z),
     mount:(scene,webgl2)=>mountStreet(T,scene,assets,'old-port',webgl2,environment)};

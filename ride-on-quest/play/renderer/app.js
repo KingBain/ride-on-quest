@@ -70,7 +70,7 @@ function boot() {
   let saveFailed = false, saveWarned = false;
   const saveJSON = (k, v) => { try { STORE.setItem(k, JSON.stringify(v)); return true; } catch (e) { saveFailed = true; console.warn('記録を書けなかった', k, e); return false; } };
   // Seed only ride preferences. Never import progression, sharing or a checkpoint.
-  let preferences=city?.tour?{units:'metric'}:{};
+  let preferences=city?{units:'metric'}:{};
   if (city) {
     try {
       const prior=JSON.parse(window.localStorage.getItem('rq.settings') || '{}');
@@ -586,7 +586,7 @@ function boot() {
       else storeWarn();
       return;
     }
-    const logo = el('img', 'logo'); logo.src = U.A + 'ui/logo.webp'; logo.alt = 'Ride on Quest';
+    const logo = el('h1', 'logo', 'Vélo 514');
     wrap.appendChild(logo);
     wrap.appendChild(el('div', 'subtitle', t('sel.subtitle')));
     // 脚力（FTP）と女王の試練
@@ -1504,7 +1504,7 @@ function boot() {
       sub: () => t('out.sub', { date: dateStr(), island: D.WORLD.island, m: min, diff: t('diff.' + U.difficulty()) }),
       king: tr => (trialP && trialP.ftp ? t('out.kingTrial', { ftp: trialP.ftp }) : '') + (lastQ ? t('out.kingHero', { hero: riderName(lastQ) }) : t('out.kingIsland', { island: D.WORLD.island })) + t('out.kingTss', { tss: tr.tss }) + upText,
       game: rows,
-      stravaText: tr => [`Ride on Quest: ${names}`, '', t('out.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: min }),
+      stravaText: tr => [`Vélo 514: ${names}`, '', t('out.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: min }),
         ...rows.map(r => `${r[0]}: ${r[1]}`), `NP ${tr.np} W・IF ${tr.IF.toFixed(2)}・TSS ${tr.tss}・${tr.kj} kJ`].join('\n'),
     });
   }
@@ -1907,7 +1907,7 @@ function boot() {
     if (!r0 || !r0.samples) return;
     RES.saveThenClear(LS, r0.t0, async () => {
       if (r0.samples.length < 60) return null;
-      const fit = { samples: r0.samples, ftp: U.ftp(), name: 'Ride on Quest', description: '' };
+      const fit = { samples: r0.samples, ftp: U.ftp(), name: 'Vélo 514', description: '' };
       if (RQ.platform.saveBundle) return (await RQ.platform.saveBundle({ fit, photos: [], startMs: r0.t0 })).name;
       if (RQ.platform.saveFit) return RQ.platform.saveFit({ ...fit, startMs: r0.t0 });
       throw new Error('no saveFit');
