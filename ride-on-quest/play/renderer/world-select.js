@@ -1,7 +1,7 @@
 // The PIN preserves the query. Never install the island package in a city boot.
 if (new URLSearchParams(location.search).get('world') === 'montreal') {
   window.RQ = window.RQ || {};
-  const tour = new URLSearchParams(location.search).get('route') === 'island';
+  const tour = new URLSearchParams(location.search).get('route') !== 'pilot';
   const prefix = tour ? 'rq.montreal.tour.v1.' : 'rq.montreal.aq-b39a483b7c14b2bf.';
   RQ.experiment = {prefix, tour, storage() {
     const store = window.localStorage;

@@ -34,7 +34,7 @@ const prior={'rq.lang':'en','rq.settings':JSON.stringify({rider:69,ftp:187,units
       return page;
     }
     async function ride(side) {
-      const city=side!=='default',page=await enter(city?'?world=montreal':'');
+      const city=side!=='default',page=await enter(city?'?world=montreal&route=pilot':'');
       const shot=name=>page.screenshot({path:out+'/'+side+'-'+name+'.png'});
       await page.locator('.free-btn').first().waitFor();
       if(city) {
@@ -110,7 +110,7 @@ const prior={'rq.lang':'en','rq.settings':JSON.stringify({rider:69,ftp:187,units
     const preview=await enter('#montreal');
     await preview.waitForSelector('canvas');await preview.close();
     for(const asset of ['roads.json','terrain.bin','shore.png','facades/atlas.svg','buildings/footprint.glb']) {
-      const page=await enter('?world=montreal',asset);
+      const page=await enter('?world=montreal&route=pilot',asset);
       await page.getByText('Old Port could not load.',{exact:false}).waitFor();
       assert.ok(await page.evaluate(()=>!RQ.net && !RQ.mapData && !window.__rq));
       await page.close();

@@ -24,7 +24,8 @@
 
     // BGM がオフの間は、曲を作らず・読まず・鳴らさない（2026-11-08 ユーザー「BGMのオンオフもできたっけ。好きな音楽を聴きたい時もあるんだよね」：
     // iPhone で、ほかのアプリの音楽を流しながら遊べるように。iOS では、ページが音を鳴らすとほかのアプリの音楽が止まることがある）。オンにしたら、そのときから鳴る
-    const bgmOff = () => vol.mute || !vol.bgmOn;
+    let radio = false;
+    const bgmOff = () => radio || vol.mute || !vol.bgmOn;
     function applyVolume() {
       synth.setBus('bgm', scenes.volumeGain(vol.bgm, bgmOff()));
       synth.setBus('sfx', scenes.volumeGain(vol.sfx, vol.mute || !vol.sfxOn));
@@ -117,6 +118,11 @@
           synth.kill(cur.gain, 0.04); cur.gain = null;
         }
         if (!p) pump();
+      },
+      radio(active) {
+        radio = active;
+        applyVolume();
+        if (!active) pump();
       },
       bgmOff,
       // 音量（0〜100）とオン・オフ。{ bgmVol, sfxVol, bgmOn, sfxOn }（設定の保存と同じ名前）。オフにしても音量の値は覚えている。

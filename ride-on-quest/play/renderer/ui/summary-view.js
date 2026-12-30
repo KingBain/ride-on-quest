@@ -20,7 +20,7 @@
     screen.innerHTML = `
       <div class="report">
         <div class="report-head"><div class="brand"><strong>Vélo 514</strong><div class="subtitle-sm">${t('sum.subtitle')}</div></div><div class="grow"><h2>${o.title}</h2><div class="sub">${o.sub}</div></div>
-          <div class="report-buttons"><button class="shot">${t('sum.shot')}</button><button class="back">${t('practice.select')}</button></div></div>
+          <div class="report-buttons"><button class="shot">${t('sum.shot')}</button><button class="back">${t('sum.menu')}</button></div></div>
         <div class="dl-top" data-noshot hidden><button class="dl-btn"></button><span class="dl-msg"></span></div>
         <div class="copy-top" data-noshot><span class="copy-note"></span></div>
         <div class="tiles">${tiles.map(([k, v, u]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join('')}</div>
@@ -40,6 +40,15 @@
         <div class="photo-row hint" hidden></div>
       </div>`;
     const q = s => screen.querySelector(s);
+    const rider = RQ.riderPortrait(o.cyclist);
+    if (rider) {
+      q('.brand').replaceChildren(rider);
+    } else if (o.hero && RQ.data.HEROES[o.hero]) {
+      const portrait = U.el('img', 'mt-art');
+      portrait.alt = RQ.data.HEROES[o.hero].n;
+      U.setSprite(portrait, o.hero);
+      q('.brand').replaceChildren(portrait);
+    }
 
     // ゾーン：横棒（値は棒の先に。色は段階、文字は文字の色）
     const maxZ = Math.max(1, ...r.zones.map(z => z.sec));
@@ -132,6 +141,11 @@
         if (P.canShowFile) { const open = U.el('button'); open.textContent = t('sum.openFolder'); open.onclick = () => P.showFile(file); saved.appendChild(open); }
       } catch (e) { saved.hidden = false; saved.textContent = t('sum.saveFailed', { msg: e.message }); }
     };
+    if (o.onAgain) {
+      const again = U.el('button', 'again', t('sum.rideAgain'));
+      again.onclick = () => { ro.disconnect(); o.onAgain(); };
+      q('.back').before(again);
+    }
     q('.back').onclick = () => { ro.disconnect(); o.onBack(); };
     // Strava の種類（2026-10-22 ユーザーの経験：「室内トレーニング」にすると地図が出ない。FIT はバーチャルライド）
     const KIND_NOTE = t('sum.kindNote');
