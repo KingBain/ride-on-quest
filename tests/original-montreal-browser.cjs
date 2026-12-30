@@ -87,6 +87,7 @@ const prior={'rq.lang':'en','rq.settings':JSON.stringify({rider:69,ftp:187,units
         assert.ok(state.mapErrorMetres<.1);
         assert.equal(state.road,side==='left'?'Rue Saint-Paul Est':'Route verte - Axe 1');
         assert.equal(state.mass,79);assert.equal(state.hero,'wizard');assert.equal(state.landmark,true);
+        await page.dispatchEvent('#stage','click');
         await page.click('#b-pause');await shot('pause');
         const clock=await page.evaluate(()=>__rq.ride.clock);
         await page.waitForTimeout(400);
@@ -96,6 +97,7 @@ const prior={'rq.lang':'en','rq.settings':JSON.stringify({rider:69,ftp:187,units
           // Exercise the normal timer completion without a 60 minute wait.
           await page.evaluate(()=>{__rq.ride.total=__rq.ride.clock+.3;});
         } else {
+          await page.dispatchEvent('#stage','click');
           await page.click('#b-pause');await page.click('#b-quit');
         }
         await page.waitForSelector('.report');await shot('summary');

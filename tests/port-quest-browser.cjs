@@ -48,6 +48,7 @@ const prior={'rq.heroes':'{"wizard":{"level":5,"best":6}}','rq.lang':'en','rq.se
     await page.waitForFunction(()=>__rq.ride?.ridden>1);
     await page.evaluate(()=>{__rq.hour=12;__rq.timeScale=15;window.scene=__rq.scene});
     await page.waitForFunction(()=>__rq.ride.clock>=32);
+    await page.dispatchEvent('#stage','click');
     await page.click('#b-pause');
     await shot('pause');
     const dist=await page.evaluate(()=>__rq.ride.ridden);
@@ -81,6 +82,7 @@ const prior={'rq.heroes':'{"wizard":{"level":5,"best":6}}','rq.lang':'en','rq.se
     await page.waitForSelector('.field .talk:not([hidden])');
     await page.evaluate(()=>{__rq.timeScale=.5});
     await shot('reward');
+    await page.dispatchEvent('#stage','click');
     await page.click('#b-pause');
     const saved=await page.evaluate(()=>__rq.resume.load());
     const backup=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith(RQ.experiment.prefix+'rq.resume'))));

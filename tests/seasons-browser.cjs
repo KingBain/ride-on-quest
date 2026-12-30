@@ -95,6 +95,7 @@ fs.mkdirSync(out,{recursive:true});
       if(mode==='after'){
         await page.evaluate(()=>{__rq.hour=12});
         await change('winter');
+        await page.dispatchEvent('#stage','click');
         await page.click('#b-pause');
         await page.click('#port-quest');
         await page.click('.field .skip');
