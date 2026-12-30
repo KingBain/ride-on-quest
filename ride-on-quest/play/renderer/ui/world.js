@@ -78,7 +78,7 @@
       turn.update(ride.approached && !RD.inTunnel(ride) ? RD.choice(ride) : null);
       if (ptT > 0 && (ptT -= dt) <= 0) q('.pacer-talk').hidden = true;
       if (placeT > 0 && (placeT -= dt) <= 0) q('.world-place').classList.remove('on');
-      if ((mapT -= dt) <= 0) { mapT = 0.25; drawMini(); }
+      if ((mapT -= dt) <= 0) { mapT = root.RQ.montreal ? 1 / 15 : 0.25; drawMini(ride); }
     }
 
     return {

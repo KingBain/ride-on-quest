@@ -107,7 +107,7 @@
     const stepErg = d => { const n = Math.max(ERG_MIN, Math.min(ERG_MAX, pct + d * ERG_STEP)); if (n === pct) return; pct = n; showErg(); opts.onErg && opts.onErg(pct); };
     if (erg) { q('.ergbox').hidden = false; showErg(); q('.erg-dn').onclick = () => stepErg(-1); q('.erg-up').onclick = () => stepErg(1); }
 
-    let rank = ranks, v = 0, still = 0, placeT = 0, mapT = 0, ended = false, hold = race ? race.countdown : 0, shownN = -1, overtime = 0;   // overtime：時間を走りきったあと、続けている（元の時間の秒）
+    let rank = ranks, v = 0, still = 0, placeT = 0, mapT = 0, miniT = 0, ended = false, hold = race ? race.countdown : 0, shownN = -1, overtime = 0;   // overtime：時間を走りきったあと、続けている（元の時間の秒）
     if (race) { q('.rplate .progress').hidden = true; q('.r-dist').classList.add('r-rank'); q('.r-togo').hidden = false; }
     // レース：残りの周回と距離（最後の1周は「最終周」）。周は、1周の長さ（su.loopLen）で数える
     const togo = () => { const left = Math.max(0, race.su.goal - ride.ridden), n = Math.min(race.laps, Math.max(1, Math.ceil(left / race.su.loopLen - 1e-9))), km = RQ.units.dist(left / 1000); q('.r-togo').textContent = t(n <= 1 ? 'race.final' : 'race.togo', { n, km }); };
@@ -167,7 +167,8 @@
       turn.update(!race && ride.approached && !RD.inTunnel(ride) ? RD.choice(ride) : null);
       still = moving ? 0 : still + dt; q('.idle').hidden = still < 3;
       if (placeT > 0 && (placeT -= dt) <= 0) q('.place').classList.remove('on');
-      if ((mapT -= dt) <= 0) { mapT = 0.25; drawMini(); drawProfile(); }
+      if ((miniT -= dt) <= 0) { miniT = root.RQ.montreal ? 1 / 15 : 0.25; drawMini(ride); }
+      if ((mapT -= dt) <= 0) { mapT = 0.25; drawProfile(); }
     }
 
     return {
