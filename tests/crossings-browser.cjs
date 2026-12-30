@@ -15,16 +15,17 @@ fs.mkdirSync(out,{recursive:true});
     await p.fill('#pin','4567');
     await p.getByText('Island network · 11 routes').click();
     await p.waitForURL('**/game.html*route=island*');
-    await p.locator('.free-btn').first().click();
-    const selector=p.getByLabel('Island route');
+    await p.getByRole('button',{name:'Unicyclist'}).click();
+    const selector=p.locator('.mt-index button');
+    assert.equal(await selector.count(),11);
     for(let i=0;i<=10;i++){
-      await selector.selectOption(String(i));
+      await selector.nth(i).click();
       await p.locator('.side-btn.l').click();
       await p.locator('.side-btn.r').click();
-      assert.equal(await p.getByLabel('Starting area').isVisible(),i===0);
-      assert.equal(await p.locator('.course-card .name').innerText(),await p.evaluate(i=>RQ.mapData.courses[i].name,i));
+      assert.equal(await p.locator('.mt-area').isVisible(),i===0);
+      assert.equal(await p.locator('.mt-details strong').innerText(),await p.evaluate(i=>RQ.mapData.courses[i].name,i));
     }
-    await selector.selectOption('1');
+    await selector.nth(1).click();
     await p.screenshot({path:out+'/routes.png'});
     await p.locator('.go-btn').click();
     await p.locator('.ask-sim').click();

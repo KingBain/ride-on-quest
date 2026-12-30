@@ -1,0 +1,74 @@
+html.mtl-loading #boot-loading, .mtl {
+  background: #251854 url(skyline.webp) center / cover no-repeat;
+  image-rendering: pixelated;
+}
+html.mtl-loading #boot-loading { text-shadow: 2px 2px 2px black; }
+#screen .mtl {
+  position: absolute; inset: 0; overflow: auto; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center;
+  gap: clamp(5px,1.6cqh,16px); padding: 3cqh 3cqw;
+  font: clamp(15px,min(2.2cqw,3.2cqh),24px)/1.25 DotGothic16, monospace;
+  color: #fff7dc; text-align: center;
+}
+#screen .mtl [hidden] { display:none }
+#screen .mtl button, #screen .mtl summary {
+  cursor:pointer; font:inherit; color:inherit; border-radius:3px;
+  padding:.35em .65em; background:#171536ed; border:2px solid #8975ab;
+  box-shadow:inset 0 -3px #100d27,0 2px #110c28; min-height:36px;
+  white-space:normal; line-height:1.2;
+}
+#screen .mtl :is(button,summary):is(:hover,:focus-visible), #screen .mtl button.chosen {
+  border-color:#fff6ad; outline:2px solid #fb864a; outline-offset:1px;
+}
+#screen .mtl button:is(.gold,[aria-pressed=true],.on) {
+  color:#26153a; background:#ffd367; border-color:#fff4bc;
+  box-shadow:inset 0 -4px #de7b42,0 3px #271738; font-weight:bold;
+}
+.mt-logo { width:min(58cqw,63cqh,530px); height:29cqh; object-fit:contain; filter:drop-shadow(0 4px 0 #251331); }
+.mtl h1,.mtl h2 { margin:0; text-shadow:0 3px #331948,2px 0 #331948,-2px 0 #331948; color:#fff3b0 }
+.mtl h1 { font-size:clamp(22px,min(7cqw,6cqh),58px); letter-spacing:.28em; padding-left:.28em }
+.mt-actions { margin:auto 0 3cqh; display:grid; gap:1.6cqh; font-size:1.15em }
+#screen .mt-riders, #screen .mt-routes { background-image:linear-gradient(#100e38a0,#1f12476b),url(skyline.webp) }
+.mt-riders h2 { margin-top:auto; font-size:1.65em }
+.mt-grid { width:min(96%,1050px); display:grid; grid-template-columns:repeat(4,1fr); gap:1.4cqw }
+#screen button.mt-card {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:linear-gradient(#2d2357f2,#584578ed 68%,#211938 69%); padding:.5em .1em;
+}
+.mt-art { display:block; width:min(100%,32cqh); aspect-ratio:112/96; background:url(riders.png) 0 center/400% 100%; margin-bottom:.45em }
+img.mt-art { background:none; object-fit:contain }
+.sprite-1 { background-position:33.333% center }
+.sprite-2 { background-position:66.667% center }
+.sprite-3 { background-position:100% center }
+.mt-nav { display:flex; gap:.45em; justify-content:center; align-items:center }
+.mt-riders .mt-nav { margin-bottom:auto }
+#screen .mt-routes { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); align-items:stretch; padding:2cqh 2cqw; gap:1.5cqw }
+.mt-panel,.mt-left { background:#120f30ed; padding:.55em; border:2px solid #e2b475; min-height:0; overflow:auto; box-sizing:border-box }
+.mt-left,.mt-panel,.mt-index { display:flex; flex-direction:column; gap:.4em }
+.mt-left { align-items:center }
+.mt-left > *,.mt-panel > * { flex:none }
+.mt-map { cursor:crosshair; width:100%; min-height:110px; height:0; flex:1 0 110px; max-height:50cqw; object-fit:fill }
+.mt-details { display:flex; flex-wrap:wrap; justify-content:center; gap:0 .8em; color:#ffe99c }
+.mt-area { min-width:9em }
+.mt-panel h2 { font-size:1.2em }
+#screen .mt-index button { text-align:left; padding:.3em .55em }
+.mt-index { counter-reset:route; padding:4px }
+.mt-index button:before { counter-increment:route; content:counter(route,decimal-leading-zero) "  "; opacity:.75 }
+.mt-options summary { color:#ffe99c }
+.mt-options .minutes { flex-wrap:wrap; margin:.4em 0; padding:.3em }
+#screen .mt-options .minutes button { font-size:.9em }
+@container (max-width:620px) {
+  #screen .mt-routes { grid-template-columns:100%; grid-template-rows:auto auto }
+  .mt-panel,.mt-left { overflow:visible }
+  .mt-map { flex-basis:40cqw }
+  .mt-grid { grid-template-columns:repeat(2,1fr) }
+  .mt-art { width:min(100%,21cqh) }
+  .mt-nav { flex-wrap:wrap }
+}
+@container (max-height:420px) and (min-width:621px) {
+  #screen .mt-routes { padding:1cqh 1cqw; gap:1cqw; font-size:14px }
+  .mt-left,.mt-panel { padding:4px; gap:4px }
+  #screen .mt-left button { padding:.2em .5em; min-height:32px }
+  .mt-map { min-height:84px; flex-basis:84px }
+  .mt-art { width:min(100%,31cqh) }
+}
