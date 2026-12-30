@@ -24,9 +24,17 @@ html.mtl-loading #boot-loading { text-shadow: 2px 2px 2px black; }
   color:#26153a; background:#ffd367; border-color:#fff4bc;
   box-shadow:inset 0 -4px #de7b42,0 3px #271738; font-weight:bold;
 }
-.mt-logo { width:min(58cqw,63cqh,530px); height:29cqh; object-fit:contain; filter:drop-shadow(0 4px 0 #251331); }
-.mtl h1,.mtl h2 { margin:0; text-shadow:0 3px #331948,2px 0 #331948,-2px 0 #331948; color:#fff3b0 }
-.mtl h1 { font-size:clamp(22px,min(7cqw,6cqh),58px); letter-spacing:.28em; padding-left:.28em }
+.mtl .mt-logo {
+  margin:5cqh 0 0; transform:skew(-10deg); white-space:nowrap;
+  font:1000 min(16cqw,20cqh,175px)/1.12 Arial,sans-serif; letter-spacing:-.028em;
+  color:#fff7d3; -webkit-text-stroke:.055em #231439; paint-order:stroke fill;
+  text-shadow:0 .045em #ff8564,0 .085em #be305e,0 .12em #231439;
+}
+.mt-logo span { color:#ffce48 }
+.mt-city::before,.mt-city::after { content:''; display:inline-block; width:1.3em; height:.08em;
+  background:#ffd15a; vertical-align:middle; margin:0 .45em; box-shadow:0 2px #321542 }
+.mtl h2 { margin:0; text-shadow:0 3px #331948,2px 0 #331948,-2px 0 #331948; color:#fff3b0 }
+.mt-city { text-shadow:2px 3px #291446,-2px 0 #291446; color:#fff6be; font-size:clamp(22px,min(7cqw,6cqh),58px); letter-spacing:.28em; padding-left:.28em }
 .mt-actions { margin:auto 0 3cqh; display:grid; gap:1.6cqh; font-size:1.15em }
 #screen .mt-riders, #screen .mt-routes { background-image:linear-gradient(#100e38a0,#1f12476b),url(skyline.webp) }
 .mt-riders h2 { margin-top:auto; font-size:1.65em }

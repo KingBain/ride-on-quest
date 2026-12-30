@@ -1,4 +1,4 @@
-// Montréal's two worlds have independent saves. Switch worlds before selecting a rider.
+// Montréal's two worlds have independent saves. Only carry the chosen rider and route between them.
 (function (RQ) {
   const element = (tag, cls, label) => {
     const e = document.createElement(tag);
@@ -23,26 +23,32 @@
       menu.replaceChildren();
       menu.scrollTop = 0;
     }
-    function enter(island) {
-      if (!!tour === island) return riders();
+    const port = {id:'old-port', name:fr ? 'Vieux-Port' : 'Old Port'};
+    const island = tour ? courses : RQ.montreal.islandRoutes;
+    const network = [island[0], tour ? port : courses[0], ...island.slice(1)];
+    function openRoute(id) {
       const url = new URL(location.href);
-      if (island) url.searchParams.set('route', 'island');
-      else url.searchParams.delete('route');
+      if (id === port.id) url.searchParams.delete('route');
+      else url.searchParams.set('route', 'island');
+      url.hash = new URLSearchParams({course:id, rider:settings.cyclist || settings.rideHero});
+      location.assign(url.href);
+    }
+    function enterNetwork() {
+      if (tour) return riders();
+      const url = new URL(location.href);
+      url.searchParams.set('route', 'island');
       url.hash = 'riders';
       location.assign(url.href);
     }
     function title() {
       stage('mt-title');
-      const logo = element('img', 'mt-logo');
-      logo.src = RQ.ui.A + 'ui/logo.webp';
-      logo.alt = 'Ride on Quest';
+      const logo = element('h1', 'mt-logo', 'VÉLO ');
+      logo.append(element('span', '', '514'));
       const actions = element('div', 'mt-actions');
-      actions.append(button(fr ? `▶  Île de Montréal · ${coursesCount()} parcours` : '▶  Island network · ' + coursesCount() + ' routes', () => enter(true), 'gold'),
-        button((fr ? 'Vieux-Port · 5,2 km' : 'Old Port · 5.2 km'), () => enter(false)));
-      actions.append(button(RQ.i18n.t('hunt.book'), badges, 'mt-book'));
-      menu.append(logo, element('h1', '', 'MONTRÉAL'), actions);
+      actions.append(button(fr ? `▶  Île de Montréal · ${network.length} parcours` : `▶  Island network · ${network.length} routes`, enterNetwork, 'gold'),
+        button(RQ.i18n.t('hunt.book'), badges, 'mt-book'));
+      menu.append(logo, element('div', 'mt-city', 'MONTRÉAL'), actions);
     }
-    function coursesCount() { return tour ? courses.length : 11; }
 
     function riders(heroes = false) {
       stage('mt-riders');
@@ -91,7 +97,12 @@
         refresh();
       };
       const atlas = drawAtlas(map, net, courses, tour, choose);
-      for (const c of courses) list.append(button(c.name, () => choose(c)));
+      // An active ride can only switch within its loaded road graph.
+      const entries = back ? courses : network;
+      for (const c of entries) {
+        const label = c.id === port.id ? port.name + ' · ' + RQ.units.dist(5.2145).replace('.', fr ? ',' : '.') : c.name;
+        list.append(button(label, () => courses.includes(c) ? choose(c) : openRoute(c.id)));
+      }
       for (const id of ['right', 'left']) {
         directions.append(button('', () => { side = id; refresh(); }, 'side-btn ' + id[0]));
       }
@@ -101,7 +112,7 @@
         settings.courseSide = side;
         if (tour) settings.tourStart = coast[area].id;
         save();
-        [...list.children].forEach((b,i) => b.setAttribute('aria-pressed', courses[i] === c));
+        [...list.children].forEach((b,i) => b.setAttribute('aria-pressed', entries[i] === c));
         starts.hidden = !(tour && c.loop);
         if (tour) district.textContent = coast[area].name;
         [...directions.children].forEach((b,i) => {
@@ -117,7 +128,7 @@
       footer.append(button(back ? (fr ? '‹ Retour' : '‹ Back') : (fr ? '‹ Cyclistes' : '‹ Riders'), back || (() => riders())),
         button(back ? (fr ? 'Changer' : 'Switch route') : (fr ? 'Partir ▶' : 'Start ride ▶'), () => start(selected.id, side), 'gold go-btn'));
       left.append(map, details, directions, starts, footer);
-      panel.append(element('h2', '', tour ? (fr ? 'Choisissez un parcours' : 'Choose a route') : (fr ? 'Vieux-Port' : 'Old Port')), list);
+      panel.append(element('h2', '', fr ? 'Choisissez un parcours' : 'Choose a route'), list);
       if (!back) {
         const options = element('details', 'mt-options');
         const summary = element('summary', '');
@@ -138,7 +149,20 @@
       menu.append(left, panel);
       refresh();
     }
+    const incoming = new URLSearchParams(location.hash.slice(1));
+    const target = courses.find(c => c.id === incoming.get('course'));
     if (page === 'routes') routes();
+    else if (target) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      const rider = incoming.get('rider');
+      if (Object.hasOwn(RQ.cyclists.names, rider)) settings.cyclist = rider;
+      else if (RQ.data.HERO_PLAY.includes(rider)) {
+        settings.cyclist = null;
+        settings.rideHero = rider;
+      }
+      settings.courseId = target.id;
+      routes();
+    }
     else if (location.hash === '#riders') {
       history.replaceState(history.state, '', location.pathname + location.search);
       riders();
