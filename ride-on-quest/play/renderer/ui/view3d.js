@@ -1243,6 +1243,7 @@
       for (let i = 1; i < 16; i++) { const t = i / 16 * 0.92, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, gy = groundY(x, z); if (Number.isFinite(gy)) m = Math.min(m, a.y + (b.y - a.y) * t - gy); }
       return m;
     }
+    let roadPitch = 0;
     const SLOPE_PULL = 2.5;   // 坂のカメラ：勾配 10% で後ろへ引く距離（m×HS。2026-10-28 試走 No.28：角度を上げるのはよいが、そのぶん少し遠くに。見比べ用に window.__rq.slopePull で変えられる）
     let first = true, crank = 0, zoom = 0, zoomTo = 0, heroOff = null, lookD = 30, alley = 0, uturnP = 1, slopeCam = 0; const heroAt = new T.Vector3();
     // 戦闘中は主人公と地名の看板を隠し、前（敵のいるほう）に寄って見る
@@ -1318,11 +1319,24 @@
       sh.position.copy(here).add(new T.Vector3(0, 0.12, 0)); sh.scale.set(HERO_H * (0.5 - 0.1 * wh), HERO_H * 0.12, 1); sh.material.opacity = 0.45 - 0.2 * wh;
       root.__rq.heroGait = { running: heroRunning, kmh, canRun: heroRun };   // テスト用
       if (!rider && !use3) hero.userData.set(!moving ? 0 : heroRunning && heroRun2d ? 3 + GT.RUN[Math.floor(crank * 4) % 4] : WALK[Math.floor(crank * 4) % 4]);   // 歩きは 立ち → 足 → 立ち → もう片足（ペダル1回転で1巡り）。走りは4コマ
-      // 坂のカメラ（2026-10-27 ユーザー判断 B）：勾配がきついほどカメラを高くして上から見る（坂に角度がついて見える）。勾配 2% から上げはじめ、10% で 3 m（×HS）高く。平らに戻ればもとの真後ろ。
-      // 酔わないよう、ゆっくり（約 3 秒で追う）。トンネルの中は上げない
-      { const g = Math.abs(inf.grade || 0), want = Math.max(0, Math.min(1, (g - 0.02) / 0.08)) * (1 - tunF); slopeCam += (want - slopeCam) * Math.min(1, dt * 0.35); root.__rq.slopeCam = slopeCam; }   // テスト用
+      // Montréal roads use signed grade. The old overhead view cancels the rise
+      // ahead on climbs, so reserve that framing for the original terrain.
+      const grade = Number.isFinite(inf.grade) ? inf.grade : 0;
+      const overhead = street ? 0 : Math.max(0, Math.min(1, (Math.abs(grade) - 0.02) / 0.08)) * (1 - tunF);
+      slopeCam += (overhead - slopeCam) * Math.min(1, dt * 0.35);
+      root.__rq.slopeCam = slopeCam;
       const wantPos = back.add(new T.Vector3(0, (2.8 + 1.4 * alley - 1.2 * zoom + 3.0 * slopeCam * (1 - zoom)) * HS, 0)), wantLook = ahead.add(new T.Vector3(0, (1.4 + 1.2 * zoom) * HS, 0));
       wantPos.y = Math.max(wantPos.y, here.y + 2.2 * HS);
+      if (street) {
+        // Emphasize gentle grades on the island loop, easing into a 6 degree
+        // limit on the mountain. The camera position still follows the ground.
+        const target = 0.105 * Math.tanh(24 * grade);
+        roadPitch += (target - roadPitch) * (first ? 1 : -Math.expm1(-dt / 0.55));
+        const reach = Math.hypot(wantLook.x - wantPos.x, wantLook.z - wantPos.z);
+        const aim = wantPos.y - (1.4 + 1.4 * alley) * HS + reach * roadPitch;
+        // Blend back to the normal look-ahead for battles and tunnels.
+        wantLook.y += (aim - wantLook.y) * (1 - zoom) * (1 - tunF);
+      }
       if (slopeCam > 0.001) { wantLook.lerp(here, 0.65 * slopeCam * (1 - zoom)); wantLook.y = Math.min(wantLook.y, here.y + (1.4 - 0.3 * slopeCam) * HS); }   // 坂で上げたカメラは、見る先を主人公寄り・主人公の高さまでにして、主人公が画面の下から外れないように（登りは先が高い）
       if (pull > 0.001) { const hz = Math.hypot(wantPos.x - wantLook.x, wantPos.z - wantLook.z); wantPos.y += pull * (wantPos.y - wantLook.y) / Math.max(1, hz - pull); }   // 後ろへ引いたぶん高くして、見下ろす角度は引く前と同じに
       for (let t = 0; t < 8 && ((featView && featView.near(wantPos.x, wantPos.z, 1.2)) || forestNear(wantPos.x, wantPos.z, 1.3)); t++) { wantPos.x += (here.x - wantPos.x) * 0.3; wantPos.z += (here.z - wantPos.z) * 0.3; wantPos.y += 0.3; }   // 家の中に入りそうなら、主人公のほうへ寄せて少し上げる
