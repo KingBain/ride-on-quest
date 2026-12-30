@@ -3,7 +3,7 @@
   const root = document.documentElement;
   if (!document.fullscreenEnabled || !root.requestFullscreen || !document.exitFullscreen) return;
 
-  const ja = window.RQ?.i18n?.lang === 'ja';
+  const fr = window.RQ?.i18n?.lang === 'fr';
   const installedFull = matchMedia('(display-mode: fullscreen)');
   const controls = ['#settings h2', '#b-resume'].map(selector => {
     const button = document.createElement('button');
@@ -21,7 +21,7 @@
         if (document.fullscreenElement) await document.exitFullscreen();
         else await root.requestFullscreen();
       } catch {
-        error.textContent = ja ? '全画面表示を切り替えられません。' : 'The browser couldn’t switch fullscreen mode.';
+        error.textContent = fr ? 'Impossible de changer le mode plein écran.' : 'The browser couldn’t switch fullscreen mode.';
         error.hidden = false;
       }
     };
@@ -34,8 +34,8 @@
       // An installed window can already be fullscreen without a Fullscreen API session.
       button.hidden = installedFull.matches && !active;
       button.textContent = active
-        ? (ja ? '全画面表示を終了' : 'Exit fullscreen')
-        : (ja ? '全画面表示' : 'Enter fullscreen');
+        ? (fr ? 'Quitter le plein écran' : 'Exit fullscreen')
+        : (fr ? 'Plein écran' : 'Enter fullscreen');
     }
   }
   document.addEventListener('fullscreenchange', sync);

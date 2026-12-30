@@ -5,6 +5,20 @@ const game = new URL('game.html', document.currentScript.src);
 const pin = document.querySelector('#pin');
 const error = document.querySelector('#error');
 
+let english = false;
+try { english = window.localStorage.getItem('rq.lang') === 'en'; } catch (_) {}
+if (english) {
+  document.documentElement.lang = 'en';
+  document.title = 'Ride on Quest | PIN';
+  if (pin.form.id === 'play') {
+    pin.placeholder = 'PIN';
+    pin.setAttribute('aria-label', 'Enter your four-digit PIN');
+  } else {
+    document.querySelector('label').textContent = 'Enter your 4-digit PIN';
+    document.querySelector('button').textContent = 'Play';
+  }
+}
+
 pin.addEventListener('input', () => {
   error.textContent = '';
   pin.removeAttribute('aria-invalid');
@@ -17,8 +31,8 @@ pin.form.addEventListener('submit', event => {
   if (pin.form.id === 'play' && pin.value.length < PIN.length) return;
   if (pin.value !== PIN) {
     pin.setAttribute('aria-invalid', 'true');
-    error.textContent = document.documentElement.lang === 'ja'
-      ? '暗証番号が違います。もう一度入力してください。'
+    error.textContent = !english
+      ? 'NIP incorrect. Réessayez.'
       : 'Incorrect PIN. Try again.';
     pin.value = '';
     pin.focus();

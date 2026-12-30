@@ -67,11 +67,24 @@ export async function loadGame(RQ,T) {
   }
   const {grid,shore,graph}=await loadTerrain(T);
   const {map,net}=adaptWorld(graph,grid,RQ.roadnet);
+  const encounter = RQ.i18n.lang === 'fr' ? {
+    ...portEncounter,
+    intro: {name: 'Docker', lines: [
+      ['npc', 'Ce corbeau a volé la clé de la tour de l’Horloge!'],
+      ['hero', 'Je le rattraperai avant la grande roue!']
+    ]},
+    win: 'La clé est de retour à la tour de l’Horloge. Merci pour cette poursuite!',
+    miss: 'Le corbeau s’est échappé. On surveillera le quai.'
+  } : portEncounter;
+  if (RQ.i18n.lang === 'fr') {
+    map.courses[0].name = 'Vieux-Port';
+    map.courses[0].desc = 'Bord du fleuve · McGill · Saint-Paul';
+  }
   const assets=await prepareStreet(T,{grid,graph,shore:shore.image});
   RQ.mapData=map;
   RQ.data.WORLD.island='Montréal';
   const environment=climate({});
-  RQ.montreal={encounter:portEncounter,net,grid,seasonSettings,
+  RQ.montreal={encounter,net,grid,seasonSettings,
     applySettings(settings){Object.assign(environment,climate(settings));},
     groundAt:(x,z)=>groundAt(grid,x,z),
     mount:(scene,webgl2)=>mountStreet(T,scene,assets,'old-port',webgl2,environment)};

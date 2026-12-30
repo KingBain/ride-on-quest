@@ -1,6 +1,9 @@
 // Montréal Free Ride. Local axes are +Y up, +Z forward. Dimensions in metres.
 (function (RQ) {
-  const names = {
+  const names = RQ.i18n?.lang === 'fr' ? {
+    uni: 'Monocycliste', single: 'Vélo monovitesse',
+    cargo: 'Maman à vélo cargo', office: 'Trajet au bureau'
+  } : {
     uni: 'Unicyclist', single: 'Single-speed rider',
     cargo: 'Cargo bike mom', office: 'Business commuter'
   };

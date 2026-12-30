@@ -14,7 +14,7 @@
       <div class="hud-item hr"><div class="k">${t('hud.hr')}</div><div class="v"><b class="hrv">0</b><small>BPM</small></div></div>
     </div>
     <div class="hud-col right">
-      <div class="hud-item"><div class="k">${t('hud.cad')}</div><div class="v"><b class="cad">0</b><small>RPM</small></div></div>
+      <div class="hud-item"><div class="k">${t('hud.cad')}</div><div class="v"><b class="cad">0</b><small>${t('unit.rpm')}</small></div></div>
       <div class="hud-item"><div class="k">${t('hud.power')}</div><div class="v"><b class="power">0</b><small>W</small></div></div>
       <div class="hud-tgt" hidden></div>
     </div>

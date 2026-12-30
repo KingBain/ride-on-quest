@@ -13,6 +13,7 @@
   }
 
   RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page}) {
+    const fr = RQ.i18n.lang === 'fr';
     const {tour, net} = RQ.montreal;
     const {courses} = RQ.mapData;
     const menu = element('section', 'mtl');
@@ -36,8 +37,8 @@
       logo.src = RQ.ui.A + 'ui/logo.webp';
       logo.alt = 'Ride on Quest';
       const actions = element('div', 'mt-actions');
-      actions.append(button('▶  Island network · ' + coursesCount() + ' routes', () => enter(true), 'gold'),
-        button('Old Port · 5.2 km', () => enter(false)));
+      actions.append(button(fr ? `▶  Île de Montréal · ${coursesCount()} parcours` : '▶  Island network · ' + coursesCount() + ' routes', () => enter(true), 'gold'),
+        button((fr ? 'Vieux-Port · 5,2 km' : 'Old Port · 5.2 km'), () => enter(false)));
       menu.append(logo, element('h1', '', 'MONTRÉAL'), actions);
     }
     function coursesCount() { return tour ? courses.length : 11; }
@@ -61,8 +62,8 @@
         grid.append(card);
       });
       const nav = element('div', 'mt-nav');
-      nav.append(button('‹ Title', title), button(heroes ? 'Cyclists' : 'RPG heroes', () => riders(!heroes)));
-      menu.append(element('h2', '', 'Choose your rider'), grid, nav);
+      nav.append(button((fr ? '‹ Accueil' : '‹ Title'), title), button(heroes ? (fr ? 'Cyclistes' : 'Cyclists') : (fr ? 'Héros' : 'RPG heroes'), () => riders(!heroes)));
+      menu.append(element('h2', '', (fr ? 'Choisissez votre cycliste' : 'Choose your rider')), grid, nav);
     }
 
     function routes() {
@@ -74,7 +75,7 @@
       if (area < 0) area = 0;
       const left = element('div', 'mt-left'), panel = element('div', 'mt-panel');
       const map = element('canvas', 'mt-map');
-      map.setAttribute('aria-label', 'Montréal route map');
+      map.setAttribute('aria-label', (fr ? 'Carte des parcours de Montréal' : 'Montréal route map'));
       const list = element('div', 'mt-index');
       const details = element('div', 'mt-details');
       details.setAttribute('aria-live', 'polite');
@@ -103,7 +104,7 @@
         starts.hidden = !(tour && c.loop);
         if (tour) district.textContent = coast[area].name;
         [...directions.children].forEach((b,i) => {
-          b.textContent = c.loop ? ['Clockwise','Counterclockwise'][i] : 'From ' + c.labels.at(i ? -1 : 0);
+          b.textContent = c.loop ? [(fr ? 'Sens horaire' : 'Clockwise'),(fr ? 'Sens antihoraire' : 'Counterclockwise')][i] : (fr ? 'Départ : ' : 'From ') + c.labels.at(i ? -1 : 0);
           b.setAttribute('aria-pressed', side === (i ? 'left' : 'right'));
         });
         const climb = side === 'left' && c.down != null ? c.down : c.up;
@@ -112,20 +113,20 @@
         atlas(c, side, coast[area]);
       }
       const footer = element('div', 'mt-nav course-foot');
-      footer.append(button(back ? '‹ Back' : '‹ Riders', back || (() => riders())),
-        button(back ? 'Switch route' : 'Start ride ▶', () => start(selected.id, side), 'gold go-btn'));
+      footer.append(button(back ? (fr ? '‹ Retour' : '‹ Back') : (fr ? '‹ Cyclistes' : '‹ Riders'), back || (() => riders())),
+        button(back ? (fr ? 'Changer' : 'Switch route') : (fr ? 'Partir ▶' : 'Start ride ▶'), () => start(selected.id, side), 'gold go-btn'));
       left.append(map, details, directions, starts, footer);
-      panel.append(element('h2', '', tour ? 'Choose a route' : 'Old Port'), list);
+      panel.append(element('h2', '', tour ? (fr ? 'Choisissez un parcours' : 'Choose a route') : (fr ? 'Vieux-Port' : 'Old Port')), list);
       if (!back) {
         const options = element('details', 'mt-options');
         const summary = element('summary', '');
         const loads = element('div', 'mt-nav');
-        for (const mode of ['grade','erg']) loads.append(button(mode === 'erg' ? 'ERG' : 'Grade', () => {
+        for (const mode of ['grade','erg']) loads.append(button(mode === 'erg' ? 'ERG' : (fr ? 'Pente' : 'Grade'), () => {
           settings.rideMode = mode; save(); update();
         }));
         function update() {
-          summary.textContent = (tour && settings.fullLap !== false ? 'Full route' : settings.minutes + ' min') +
-            ' · ' + (settings.rideMode === 'erg' ? 'ERG' : 'Grade');
+          summary.textContent = (tour && settings.fullLap !== false ? (fr ? 'Parcours complet' : 'Full route') : settings.minutes + ' min') +
+            ' · ' + (settings.rideMode === 'erg' ? 'ERG' : (fr ? 'Pente' : 'Grade'));
           [...loads.children].forEach((b,i) => b.setAttribute('aria-pressed', settings.rideMode === (i ? 'erg' : 'grade')));
         }
         options.append(summary, minutes(), loads);

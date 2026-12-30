@@ -1,4 +1,4 @@
-/* English text table (RQ.i18n, renderer/i18n/i18n.js). Same keys as ja.js. Names (places, enemies, NPCs, skills, gear) come later as a table from the 窓口 chat.
+/* English text table (RQ.i18n, renderer/i18n/i18n.js). Same keys as fr.js. Names (places, enemies, NPCs, skills, gear) come later as a table from the 窓口 chat.
    Tone (2026-10-23 user decision): the in-game story and messages use an old-fashioned fantasy voice (like The Lord of the Rings); UI labels stay plain. */
 (function (root) {
   const I = typeof module !== 'undefined' && module.exports ? require('./i18n.js') : root.RQ.i18n;
@@ -729,6 +729,16 @@
     "hud.autoPause": "Paused (pedal to continue)",
     "hud.ergOff": "ERG is not holding (power is far from target)",
     "hud.erg": "ERG",
+    "unit.rpm": "rpm",
+    "ui.level": "Lv",
+    "race.start": "Go!",
+    "ui.loading": "Loading…",
+    "backup.empty": "The file is empty.",
+    "backup.large": "File too large.",
+    "backup.invalid": "Not a Ride on Quest save file.",
+    "backup.corrupt": "Damaged save file.",
+    "backup.version": "Incompatible save version (file {file}, game {game}).",
+    "fit.short": "Ride too short.",
     "hud.load": "TRAINER",
   });
 })(typeof window !== 'undefined' ? window : globalThis);

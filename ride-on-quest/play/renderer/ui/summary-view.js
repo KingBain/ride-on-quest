@@ -11,7 +11,7 @@
     const mm = s => U.mmss(s);
     const tiles = [
       [t('sum.time'), mm(r.sec), ''], [t('sum.dist'), RQ.units.distV(o.dist / 1000), RQ.units.distU()], [t('sum.avgP'), r.avgP, 'W'], ['NP', r.np, 'W'],
-      ['IF', r.IF.toFixed(2), ''], ['TSS', r.tss, ''], [t('sum.work'), r.kj, 'kJ'], [t('sum.avgCad'), r.avgCad, 'rpm'],
+      ['IF', r.IF.toFixed(2), ''], ['TSS', r.tss, ''], [t('sum.work'), r.kj, 'kJ'], [t('sum.avgCad'), r.avgCad, t('unit.rpm')],
       ...(o.rider ? [[t('sum.wkg'), (r.avgP / o.rider).toFixed(2), 'W/kg']] : []),   // 平均パワーの W/kg（人の体重。2026-10-24）
     ];
     const peaks = [[t('sum.max5s'), r.max5s], [t('sum.max1m'), r.max1m], [t('sum.max5m'), r.max5m]].map(([k, v]) => `${k} <b>${v == null ? '—' : v + ' W'}</b>`).join('　');

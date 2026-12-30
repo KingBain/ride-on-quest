@@ -7,9 +7,9 @@
     console.error(error);
     const notice=document.createElement('p');
     notice.setAttribute('role','alert');
-    notice.textContent='Montréal could not load. Check your connection and reload. ';
+    notice.textContent=RQ.i18n.lang === 'fr' ? 'Impossible de charger Montréal. Vérifiez votre connexion et rechargez la page. ' : 'Montréal could not load. Check your connection and reload. ';
     const back=document.createElement('a');
-    back.href='../../';back.textContent='Return to PIN';
+    back.href='../../';back.textContent=RQ.i18n.lang === 'fr' ? 'Retour au NIP' : 'Return to PIN';
     notice.appendChild(back);
     document.body.replaceChildren(notice);
   });
@@ -24,8 +24,6 @@ function boot() {
   if (RQ.mapData.worldId) net.version = [saveMap.identity.worldId, saveMap.identity.revision, net.version].join('-');
 
   /* ---------- 設定と記録（このPCだけに覚える。読めなくても既定値で動く） ---------- */
-  // 言語（renderer/i18n。2026-10-23 ユーザー判断）：保存した言語で画面の文字を入れ替える。まだ選んでいなければ、最初の起動で1回だけ言語の窓を出す
-  // （選んでおくのは OS の言語。選んだら保存して、画面を読み込み直す）
   const I18N = RQ.i18n, t = I18N.t;
   { const bl = document.getElementById('boot-loading'); if (bl) bl.remove(); }   // 「読み込み中…」を消す（B5）
   // 記録の置き場所（2026-11-11 見直し A7）：localStorage が使えない・触るだけで例外になるブラウザ（保存を止める設定・一部のプライベートブラウズ）では、
@@ -36,7 +34,7 @@ function boot() {
     return { mem: true, get length() { return m.size; }, key: i => [...m.keys()][i] ?? null, getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } };
   })();
   window.__rq.store = STORE;   // テスト用
-  I18N.apply(document); document.title = t('app.title'); if (!STORE.mem && !I18N.saved(STORE) && !(city && I18N.saved(window.localStorage))) langPick();   // 覚えられないときは言語を聞かない（選んでも読み込み直すと消え、くり返されていた。A7）
+  I18N.apply(document); document.title = t('app.title');
   // 健康の注意（2026-11-12 ユーザー判断 3a）：女王の試練を始める前に 1 回（最初だけ）。OK で閉じる。
   // 最初の起動のときは出さない（2026-11-12 試走 T5。ユーザー「利用規約にあるのなら、最初の起動時には出さなくてもいい。」）
   // 自動で動かしているとき（navigator.webdriver。撮影・確かめの道具）は出さない（localStorage rq.healthTest を 1 にすると出す）
@@ -52,14 +50,6 @@ function boot() {
     const ok = document.createElement('button'); ok.textContent = t('health.ok');
     ok.onclick = () => { try { STORE.setItem(key, '1'); } catch (_) {} m.remove(); go(); };
     box.append(h, p, ok); m.appendChild(box); document.body.appendChild(m); ok.focus();
-  }
-  function langPick() {
-    const box = document.querySelector('#lang-pick'), bs = [...box.querySelectorAll('[data-lang]')];
-    let pick = I18N.lang;
-    const sync = () => bs.forEach(b => b.classList.toggle('on', b.dataset.lang === pick));
-    bs.forEach(b => { b.onclick = () => { pick = b.dataset.lang; sync(); }; });
-    sync(); box.hidden = false;
-    document.querySelector('#lang-ok').onclick = () => { I18N.save(STORE, pick); location.reload(); };
   }
   const BADGE_KEY = 'rq.badges', SETTINGS_KEY = 'rq.settings', RECORD_KEY = 'rq.records', FTP_KEY = 'rq.ftp', PLAYER_KEY = 'rq.player', HEROES_KEY = 'rq.heroes';
   // キャラクター（職業）ごとの進み具合（レベル・その日に走った分など。course.js の prog）
@@ -202,7 +192,9 @@ function boot() {
   $('#lang').value = I18N.lang;
   $('#lang').onchange = () => {
     if (run || rideS || trialOn) { $('#lang').value = I18N.lang; return; }
-    I18N.save(STORE, $('#lang').value); location.reload();
+    I18N.save(STORE, $('#lang').value);
+    if (city && !STORE.mem) I18N.save(window.localStorage, I18N.lang);
+    location.reload();
   };
   // 記録の書き出しと読み込み（renderer/platform/backup.js。2026-10-23 ユーザー要望）。読み込みは、今の記録を消す前に確かめ、終わったら画面を読み込み直す
   const backupNote = t => { $('#backup-note').textContent = t; };
@@ -230,7 +222,7 @@ function boot() {
     const f = $('#backup-file').files[0]; if (!f) return;
     let p;
     try { p = RQ.backup.parse(await f.text()); } catch (e) { backupNote(t('backup.bad', { msg: e.message })); return; }
-    const s = RQ.backup.summary(p), when = s.created ? new Date(s.created).toLocaleString(I18N.lang === 'ja' ? 'ja-JP' : 'en-GB') : t('backup.noDate');
+    const s = RQ.backup.summary(p), when = s.created ? new Date(s.created).toLocaleString(I18N.lang === 'fr' ? 'fr-CA' : 'en-CA') : t('backup.noDate');
     if (!confirm(t('backup.confirm', { when, name: s.name ? t('backup.confirmName', { name: s.name }) : '', runs: s.runs, ghosts: s.ghosts }))) { backupNote(t('backup.canceled')); return; }
     try {
       RQ.backup.restoreLs(STORE, p.ls);
@@ -413,7 +405,8 @@ function boot() {
     }
   }
   $('#sim-p').oninput = e => { S.sim.power = +e.target.value; $('#sim-pv').textContent = S.sim.power + ' W'; };
-  $('#sim-c').oninput = e => { S.sim.cad = +e.target.value; $('#sim-cv').textContent = S.sim.cad + ' rpm'; };
+  $('#sim-cv').textContent = $('#sim-c').value + ' ' + t('unit.rpm');
+  $('#sim-c').oninput = e => { S.sim.cad = +e.target.value; $('#sim-cv').textContent = S.sim.cad + ' ' + t('unit.rpm'); };
 
   /* ---------- キー操作と一時停止 ---------- */
   const screen = $('#screen');
@@ -440,7 +433,7 @@ function boot() {
     showErgBtn(); showCourseBtn();
     RQ.music.pause(paused);   // 一時停止のあいだは、曲も止める
   }
-  const portQuest = city && !city.tour && el('button', '', 'Old Port quest · Clock Tower key');
+  const portQuest = city && !city.tour && el('button', '', I18N.lang === 'fr' ? 'Quête du Vieux-Port · Clé de la tour de l’Horloge' : 'Old Port quest · Clock Tower key');
   if (portQuest) {
     portQuest.id = 'port-quest';
     $('#b-resume').after(portQuest);
@@ -590,8 +583,8 @@ function boot() {
         const card = el('div', 'win hero-card ' + h.sp);
         const hp = heroProg(id);
         const pn = D.PLANS[h.plan].n;
-        card.innerHTML = `<img alt=""><div class="name">${h.n}</div><div class="plan">${pn.length >= 7 && !(RQ.i18n && RQ.i18n.lang === 'en') ? `<span class="long">${pn}</span>` : pn}</div>`
-          + `<div class="lv">${hp.round > 1 ? t('sel.legend') : ''}Lv ${hp.level}${t('ui.sep')}${D.PHASES[hp.level - 1]}<br>${t('sel.toBoss', { m: toBoss(hp) })}</div>`
+        card.innerHTML = `<img alt=""><div class="name">${h.n}</div><div class="plan">${pn.length >= 7 ? `<span class="long">${pn}</span>` : pn}</div>`
+          + `<div class="lv">${hp.round > 1 ? t('sel.legend') : ''}${t('ui.level')} ${hp.level}${t('ui.sep')}${D.PHASES[hp.level - 1]}<br>${t('sel.toBoss', { m: toBoss(hp) })}</div>`
           + `<div class="card-buttons"><button class="go">${t('sel.go')}</button></div>`;
         U.setSprite(card.querySelector('img'), id, 'front', 0, 0.85);
         card.onclick = () => showCourses({ mode: 'quest', hero: id });   // カードのどこを押しても、コースを選ぶ画面へ（2026-10-22 ユーザー判断。［旅に出る］はキーで選ぶとき用に残す）
@@ -659,7 +652,7 @@ function boot() {
     mrow.appendChild(el('span', null, t('sel.today')));
     const lap=city?.tour && settings.fullLap!==false;
     if(city?.tour){
-      const full=el('button','min'+(lap?' on':''),'Full route');
+      const full=el('button','min'+(lap?' on':''),I18N.lang === 'fr' ? 'Parcours complet' : 'Full route');
       full.onclick=()=>{
         settings.fullLap=true;saveJSON(SETTINGS_KEY,settings);
         mrow.querySelectorAll('button.min').forEach(x=>x.classList.toggle('on',x===full));
@@ -734,7 +727,7 @@ function boot() {
   // 2026-10-21 ユーザー判断：キャラ → コース → 右回り／左回り。コースは走り出す場所と向きだけを決める（走り出したあとは分かれ道を自由に選ぶ）。
   // 右回り＝コースの始点から（周回は時計回り）、左回り＝終点から（逆向き。周回は反時計回り）
   const courseOf = id => RQ.mapData.courses.find(c => c.id === id) || (city ? null : RQ.mapData.courses[0]);
-  const startLabel = (c, side) => city?.tour && !c.loop ? c.labels.at(side==='right'?0:-1) : city ? (city.tour?'': 'Waterfront') + t(side==='right'?'course.cw':'course.ccw') : side === 'right' ? t('course.from', { place: I18N.node(c.start) }) + (c.loop ? t('course.cw') : '') : t('course.from', { place: I18N.node(c.loop ? c.start : c.end) }) + (c.loop ? t('course.ccw') : '');
+  const startLabel = (c, side) => city?.tour && !c.loop ? c.labels.at(side==='right'?0:-1) : city ? (city.tour?'': I18N.n('Waterfront')) + t(side==='right'?'course.cw':'course.ccw') : side === 'right' ? t('course.from', { place: I18N.node(c.start) }) + (c.loop ? t('course.cw') : '') : t('course.from', { place: I18N.node(c.loop ? c.start : c.end) }) + (c.loop ? t('course.ccw') : '');
   // o.host：走っている途中にコースを替える窓（openCourseSwitch）。画面は替えず、host に同じカード・回り方・ページを出し、o.onPick(courseId, side)・o.onBack()
   function cityMenu(host, page, options = {}) {
     RQ.montrealMenu({
@@ -961,7 +954,7 @@ function boot() {
   const RACES_KEY = 'rq.races';   // { 周回数: { best（最短タイム）, last（前回のタイム） } }
   const raceStat = laps => (loadJSON(RACES_KEY, {})[laps]) || {};
   const ordinal = I18N.ordinal;
-  const dateStr = () => new Date().toLocaleDateString(I18N.lang === 'ja' ? 'ja-JP' : 'en-GB');   // まとめの日付（言語に合わせる）
+  const dateStr = () => new Date().toLocaleDateString(I18N.lang === 'fr' ? 'fr-CA' : 'en-CA');   // まとめの日付（言語に合わせる）
   const raceCourse = () => courseOf(RQ.race.RACE.courseId);
   function showRace() {
     if (city) return;
@@ -1135,7 +1128,7 @@ function boot() {
   function pickTrialHero2() {
     if (screen.querySelector('.hero-pick')) return;
     U.heroPick(screen, { hero: settings.trialHero || D.HERO_PLAY[0], minuteList: [], title: t('trial.who'), go: t('trial.go'),
-      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `Lv ${hp.level}${t('ui.sep')}${D.PLANS[D.HEROES[id].plan].n}` }; }),
+      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `${t('ui.level')} ${hp.level}${t('ui.sep')}${D.PLANS[D.HEROES[id].plan].n}` }; }),
       onGo: id => { settings.trialHero = id; saveJSON(SETTINGS_KEY, settings); askTrainer(() => showTrial(id)); }, onBack: () => {} });
   }
   // 走り始める前に、トレーナーにつながっているか（2026-11-12 売る前の見直し B1：つながず「つながずに試す」もオフのままスタートすると、
@@ -1174,7 +1167,7 @@ function boot() {
         if (ftp) {
           $('#ftp').value = ftp; saveSettings();
           const hist = loadJSON(FTP_KEY, []);
-          hist.unshift({ date: new Date().toLocaleDateString('ja-JP'), ftp });
+          hist.unshift({ date: new Date().toLocaleDateString('en-CA'), ftp });
           saveJSON(FTP_KEY, hist.slice(0, 50));
         }
         trialInfo = { ftp, prevFtp, best1: tr && tr.best1, level: tr && tr.level };
@@ -1307,7 +1300,7 @@ function boot() {
     const freeWin = () => U.pickWin(host, { title: t('more.free'), note: t('more.freeNote'),
       buttons: [['ERG', () => onA('erg')], [t('more.grade'), () => onA('grade')], [t('more.back'), more]] });
     const heroWin = () => U.heroPick(host, { minutes: settings.minutes, minuteList: C.MINUTES, hero: run ? run.heroId : rideS ? rideS.heroId : null,   // 最初は今走っているキャラ
-      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `Lv ${hp.level}${t('ui.sep')}${t('sel.toBoss', { m: toBoss(hp) })}` }; }),
+      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `${t('ui.level')} ${hp.level}${t('ui.sep')}${t('sel.toBoss', { m: toBoss(hp) })}` }; }),
       onGo: (heroId, minutes) => { settings.minutes = minutes; saveJSON(SETTINGS_KEY, settings); onB(heroId, minutes); }, onBack: more });
     top();
   }
@@ -1528,7 +1521,7 @@ function boot() {
     if (o.feel && feelWorth()) return askFeel(o);
     const ftp = U.ftp(), tr = RQ.training.summarize(rec.samples, ftp);
     const recs = loadJSON(RECORD_KEY, []);
-    recs.unshift({ ...(city && run?.encounter ? { questStart: rec.t0 } : {}), date: rec.date.toLocaleDateString('ja-JP'), day: RQ.habit.dayKey(rec.date), hero: o.hero, course: o.course, min: Math.round(tr.sec / 60), km: (rec.dist / 1000).toFixed(1), avgW: tr.avgP, np: tr.np, tss: tr.tss, kj: tr.kj, cleared: o.cleared });
+    recs.unshift({ ...(city && run?.encounter ? { questStart: rec.t0 } : {}), date: rec.date.toLocaleDateString('en-CA'), day: RQ.habit.dayKey(rec.date), hero: o.hero, course: o.course, min: Math.round(tr.sec / 60), km: (rec.dist / 1000).toFixed(1), avgW: tr.avgP, np: tr.np, tss: tr.tss, kj: tr.kj, cleared: o.cleared });
     saveJSON(RECORD_KEY, recs.slice(0, 400));   // 続けた日数を数えるので、多めに残す
     // プレイヤーの経験値（TSS）。レベルが上がったら FTP を上げる（次の旅から効く。まとめの計算は今の FTP のまま）
     const pl = loadJSON(PLAYER_KEY, { xp: 0 }), up = RQ.progress.addXp(pl.xp, tr.tss);

@@ -62,10 +62,11 @@ export function seasonSettings(panel,settings,save) {
   if(settings.lowEffects==null)settings.lowEffects=settings.gfx==='light'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const box=document.createElement('section');
   box.className='montreal-climate';
+  const fr = window.RQ?.i18n?.lang === 'fr';
   box.innerHTML=`<h2>Montréal</h2>
-    <label>Season <select id="season"><option value="spring">Spring thaw</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
-    <label>Weather <select id="weather"><option value="seasonal">Follow season</option><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
-    <label><input type="checkbox" id="low-effects"> Low effects · colours only</label>`;
+    <label> ${fr ? "Saison" : "Season"} <select id="season"><option value="spring"> ${fr ? "Dégel printanier" : "Spring thaw"}</option><option value="summer"> ${fr ? "Été" : "Summer"}</option><option value="autumn"> ${fr ? "Automne" : "Autumn"}</option><option value="winter"> ${fr ? "Hiver" : "Winter"}</option></select></label>
+    <label> ${fr ? "Météo" : "Weather"} <select id="weather"><option value="seasonal"> ${fr ? "Selon la saison" : "Follow season"}</option><option value="clear"> ${fr ? "Ciel dégagé" : "Clear"}</option><option value="rain"> ${fr ? "Pluie" : "Rain"}</option><option value="snow"> ${fr ? "Neige" : "Snow"}</option></select></label>
+    <label><input type="checkbox" id="low-effects"> ${fr ? "Effets réduits · couleurs seulement" : "Low effects · colours only"}</label>`;
   const [season,weather,low]=box.querySelectorAll('select,input');
   const state=climate(settings);
   season.value=state.season;

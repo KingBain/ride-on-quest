@@ -118,7 +118,7 @@
     function countdown(dt) {
       const before = hold; hold = Math.max(0, hold - dt);
       const n = Math.ceil(hold), cd = q('.countdown');
-      if (n !== shownN) { shownN = n; cd.hidden = false; cd.textContent = n > 0 ? String(n) : 'スタート！'; cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop'); }
+      if (n !== shownN) { shownN = n; cd.hidden = false; cd.textContent = n > 0 ? String(n) : t('race.start'); cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop'); }
       if (before > 0 && hold === 0) { opts.onGo && opts.onGo(); setTimeout(() => { cd.hidden = true; }, 900); }
     }
 
@@ -161,7 +161,7 @@
       // 表示（勾配・標高・速さは走行データの表示に出す）
       if (race) { q('.r-dist').textContent = t('race.rankOf', { rank, total: ranks }); togo(); }
       else {
-        q('.r-dist').textContent = `${t('ride.ridden', { km: RQ.units.dist(ride.ridden / 1000, 2) })}　${nm(net.roads[ride.road].toward?.[ride.dir>0?'b':'a']||net.roads[ride.road].name)}　${ride.goal ? RQ.units.dist((ride.goal-ride.ridden)/1000,1)+' left' : overtime ? t('ride.over', { t: U.mmss(ride.clock - overtime) }) : t('ride.left', { t: U.mmss(ride.total - ride.clock) })}`;
+        q('.r-dist').textContent = `${t('ride.ridden', { km: RQ.units.dist(ride.ridden / 1000, 2) })}　${nm(net.roads[ride.road].toward?.[ride.dir>0?'b':'a']||net.roads[ride.road].name)}　${ride.goal ? t('ride.left', { t: RQ.units.dist((ride.goal-ride.ridden)/1000,1) }) : overtime ? t('ride.over', { t: U.mmss(ride.clock - overtime) }) : t('ride.left', { t: U.mmss(ride.total - ride.clock) })}`;
         q('.rplate .progress > i').style.width = `${ride.goal ? 100*ride.ridden/ride.goal : overtime ? 100 : ride.clock / ride.total * 100}%`;
       }
       turn.update(!race && ride.approached && !RD.inTunnel(ride) ? RD.choice(ride) : null);

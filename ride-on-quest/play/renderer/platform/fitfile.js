@@ -119,7 +119,7 @@
   // name：ワークアウト名（Workout の wktName と Session の sportProfileName に入れる）。description：Workout の説明
   // 返り値：FIT ファイルのバイト列（Uint8Array）
   async function buildActivityFit({ samples, ftp, name = PRODUCT_NAME, description, tzOffsetMin = -new Date().getTimezoneOffset() }) {
-    if (!samples || samples.length < 2) throw new Error('記録が短すぎます');
+    if (!samples || samples.length < 2) throw new Error(root.RQ?.i18n?.t('fit.short') || 'Ride too short.');
     // プロトコル 2.0（ヘッダーの版は上位4ビットが整数部＝0x20）、プロファイル 21.17
     const enc = new FitEncoder({ protocolVersion: 0x20, profileVersion: 2117 });
     // 座標があれば Strava の「バーチャルライド」になる（2026-10-19 に確かめた）。無ければ屋内ライド。

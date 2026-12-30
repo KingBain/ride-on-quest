@@ -116,7 +116,7 @@
       if (m && !f.talk) {
         const to = Array.isArray(m.cad) ? m.cad[1] : null, now = C.missionCad(m), cls = m.inCond ? 'ok' : 'ng';
         const arrow = to == null || to === now ? '' : `　→ ${to}`;
-        mc.textContent = `${now} RPM`; mc.className = 'mcall ' + cls;
+        mc.textContent = `${now} ${root.RQ.i18n.t('unit.rpm')}`; mc.className = 'mcall ' + cls;
         mm.textContent = `${m.n}${arrow}　${t('field.secLeft', { s: Math.ceil(m.sec - m.t) })}`; mm.className = 'mission ' + cls;
       } else if (shownEnd) { mm.textContent = shownEnd.text; mm.className = 'mission ' + (shownEnd.ok ? 'ok' : 'ng'); }
       still = moving ? 0 : still + dt;
