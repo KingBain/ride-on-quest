@@ -168,11 +168,59 @@ function boot() {
   };
   wind.oninput();
   wind.onchange = saveSettings;
-  const tools = $('#ride-tools');
-  tools.onclick = () => {
-    const open = $('#bar').classList.toggle('expanded');
-    tools.setAttribute('aria-expanded', open);
-  };
+  // Use the trainer clock, independent of speed, downhill coasting and auto-pause.
+  const bar = $('#bar'), tools = $('#ride-tools'), stage = $('#stage');
+  let riding = false, pedalling = false, changedAt = 0, revealUntil = 0;
+  let stopped = false, reconnecting = false;
+  function expandTools(open) {
+    bar.classList.toggle('expanded', open);
+    tools.setAttribute('aria-expanded', String(open));
+  }
+  tools.onclick = () => expandTools(!bar.classList.contains('expanded'));
+  function revealControls() {
+    revealUntil = performance.now() + 5000;
+    bar.classList.remove('quiet');
+  }
+  stage.addEventListener('click', e => {
+    if (!riding || paused || e.target.closest('button, input, select, a, .minimap, .world-map')) return;
+    if (!reconnecting) expandTools(false);
+    revealControls();
+  });
+  bar.addEventListener('click', () => { if (riding) revealControls(); });
+  function updateControls(now, active) {
+    if (active !== riding) {
+      riding = active;
+      bar.classList.toggle('floating', active);
+      bar.classList.remove('quiet');
+      expandTools(false);
+      stopped = reconnecting = false;
+      revealUntil = 0;
+      pedalling = S.cad > 0;
+      changedAt = now;
+    }
+    if (!active || paused) return;
+    const moving = S.cad > 0;
+    if (moving !== pedalling) {
+      pedalling = moving;
+      changedAt = now;
+      if (moving && stopped) expandTools(false);
+      stopped = false;
+    }
+    const lost = !!(S.stale || S.src === 'none' || S.re.trainer || S.re.hr || S.re.pm);
+    if (lost !== reconnecting) {
+      reconnecting = lost;
+      expandTools(lost);
+      revealControls();
+    }
+    if (!moving && !stopped && now - changedAt >= 5000) {
+      stopped = true;
+      expandTools(true);
+    }
+    // Short gaps between pedal strokes should not flash the controls.
+    const hide = moving ? now - changedAt >= 3000 : !stopped && bar.classList.contains('quiet');
+    bar.classList.toggle('quiet', hide && !lost && now >= revealUntil &&
+      !bar.classList.contains('expanded') && !bar.matches(':has(:focus-visible)'));
+  }
   // Only restore stations from the built-in list.
   const station = $('#mtl-radio'), stationLink = $('#mtl-radio-open');
   if (Array.from(station.options).some(o => o.value === settings.radioStation)) {
@@ -482,6 +530,18 @@ function boot() {
     refreshHuntControls();
     paused = p && !!(run || trialOn || rideS);
     $('#pause').hidden = !paused;
+    // Keep one set of sensor buttons and handlers, accessible inside the pause dialog.
+    if (paused) {
+      $('#pause .box').append(bar);
+      bar.classList.remove('quiet');
+      expandTools(true);
+    } else if (bar.parentElement !== document.body) {
+      document.body.prepend(bar);
+      expandTools(false);
+      changedAt = performance.now();
+      stopped = reconnecting = false;
+      revealUntil = 0;
+    }
     $('#pause .hint').textContent = t(touchOnly() ? 'pause.hintTouch' : 'pause.hint');
     $('#b-quit').textContent = trialOn ? t('pause.quitTrial') : t('pause.quit');
     if (paused) TR.setGrade(0);
@@ -1843,6 +1903,7 @@ function boot() {
     RQ.hud.show(!!(run || rideS || trialOn || (view && view.kind === 'battle')));
     // 回転数を送らないトレーナー（2026-11-11 売る前の見直し A4）：つなぐたびに 1 回、走っている間に窓で説明する（HUD の注意は、届くまで出し続ける）
     if (S.noCad && !S.noCadTold && (run || rideS || trialOn)) { S.noCadTold = true; U.pickWin(screen, { title: t('noCad.title'), note: t('noCad.text'), cls: 'nocad-ask', buttons: [['OK', null]] }); }
+    updateControls(now, !!(run || rideS || trialOn));
     const pb = !(run || rideS || trialOn) || paused; if ($('#b-pause').hidden !== pb) $('#b-pause').hidden = pb;
     RQ.music.scene(sceneOf());
     { const ok = uturnOk(); if (uturnBtn.hidden === ok) uturnBtn.hidden = !ok; if (ok) { const w = reverser().reverseWait() > 0; if (uturnBtn.disabled !== w) uturnBtn.disabled = w; } }

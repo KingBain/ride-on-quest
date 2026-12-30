@@ -114,12 +114,56 @@ html.mtl-loading #boot-loading { text-shadow: 2px 2px 2px black; }
   .mt-routes .mt-nav { width:100%; flex-wrap:wrap }
 }
 #ride-tools { display:none }
-body:has(.ride) #bar:has(#b-pause:not([hidden])) {
-  padding-block:1px; gap:5px; justify-content:center; flex-wrap:wrap;
+/* Keep the stage at a constant size throughout a ride. */
+#bar.floating {
+  gap:4px; flex-wrap:wrap; padding:0; background:none; border:0;
 }
-body:has(.ride) #bar:has(#b-pause:not([hidden])) #ride-tools { display:block }
-body:has(.ride) #bar:has(#b-pause:not([hidden])):not(.expanded) > :not(#b-pause,#ride-tools,.mini) { display:none }
-body:has(.ride) #bar button { min-height:34px; font-size:14px; padding:3px 9px }
+body > #bar.floating {
+  position:fixed; z-index:40; top:calc(6px + env(safe-area-inset-top));
+  left:calc(6px + env(safe-area-inset-left)); max-width:calc(100% - 16px);
+  pointer-events:none;
+}
+#bar.floating > :is(h1,.mini,.grow,#now-playing),
+#bar.floating:not(.expanded) > :not(#b-settings,#b-pause,#ride-tools) { display:none }
+#bar.floating button {
+  min-height:44px; min-width:44px; padding:4px 8px;
+  border:2px solid #ffffffdc; background:#101423db; border-radius:9px;
+  box-shadow:0 2px 4px #0005; pointer-events:auto;
+}
+body > #bar.floating :is(#b-settings,#b-pause,#ride-tools) {
+  order:-2; width:44px; height:44px; padding:0; font-size:0;
+}
+body > #bar.floating #b-settings { order:-3 }
+body > #bar.floating #ride-tools { display:block }
+body > #bar.floating button::before { font: bold 21px system-ui }
+body > #bar.floating #b-settings::before { content:'⚙︎'; font-size:26px }
+body > #bar.floating #b-pause::before { content:'Ⅱ' }
+body > #bar.floating #ride-tools::before { content:'•••' }
+body > #bar.floating.expanded #ride-tools::before { content:'×' }
+#bar.floating.expanded {
+  width:min(340px, max(240px, 29vw), 94vw); max-height:75dvh; overflow:auto; pointer-events:auto;
+  background:#101423ed; padding:6px; border-radius:12px;
+}
+#bar.floating.expanded #conn {
+  display:block; flex:1 0 100%; font-size:14px; white-space:normal; overflow-wrap:anywhere;
+}
+#bar.floating.expanded button:not([hidden]) { display:block; max-width:100%; white-space:normal }
+#pause #bar.floating { width:100%; max-height:none; overflow:visible; flex:none }
+#pause #bar.floating #ride-tools { display:none }
+#pause { z-index:49 }
+body > #bar.floating.quiet :is(#ride-tools,#b-pause) {
+  opacity:0; visibility:hidden; pointer-events:none;
+}
+body > #bar.floating.quiet #b-settings { background:#10142399 }
+@media (prefers-reduced-motion:no-preference) {
+  #bar.floating :is(#ride-tools,#b-pause) { transition:opacity .22s, visibility .22s }
+}
+/* Leave room for the FTP and skip buttons above the left stats column. */
+body:has(> #bar.floating) .topleft { left:154px; top:6px }
+body:has(> #bar.floating.quiet) .topleft { left:56px }
+@media (orientation:portrait) {
+  body:has(> #bar.floating) .topleft { left:2%; top:56px }
+}
 .ride .rplate { top:1%; padding:3px 8px; max-width:60%; min-width:0; box-sizing:border-box }
 .ride .rplate .name { font-size:clamp(12px,3cqh,20px) }
 .ride .rplate .name .sub { display:none }
