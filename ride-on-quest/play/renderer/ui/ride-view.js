@@ -38,7 +38,7 @@
       return branch;
     };
     let v3 = null;
-    try { v3 = root.RQ.view3d.create(q('.ride3d'), { net, heroId: o.heroId, dots: o.dots }); }
+    try { v3 = root.RQ.view3d.create(q('.ride3d'), { net, heroId: o.heroId, cyclist: o.cyclist, dots: o.dots }); }
     catch (e) { console.warn('3D を作れなかった', e); q('.ride3d').classList.add('no3d'); U.setBg('islandMap'); }
 
     let gframe = [];
