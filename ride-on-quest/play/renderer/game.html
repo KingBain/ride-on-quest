@@ -78,6 +78,18 @@
     <label><span data-i18n="set.gfx">Graphismes</span> <select id="gfx"><option data-i18n="set.gfx.normal" value="normal">Normaux</option><option data-i18n="set.gfx.light" value="light">Allégés (3D simplifiée pour tablette)</option></select></label>
     <label><span data-i18n="set.hero3d">Affichage du personnage</span> <select id="hero3d-sel"><option data-i18n="set.hero3d.on" value="3d">3D</option><option data-i18n="set.hero3d.off" value="2d">Image 2D (allégée)</option></select></label>
     <label><input id="bgm-on" type="checkbox" checked> <span data-i18n="set.bgm">Volume de la musique</span> <input id="bgm-vol" type="range" min="0" max="100" step="5" value="70"> <output id="bgm-vol-v">70 %</output></label>
+    <label><span data-i18n="set.radio">Station de Radio MTL</span>
+      <select id="mtl-radio">
+        <option value="https://cism893.ca/">89.3 FM · CISM</option>
+        <option value="https://ckut.ca/">90.3 FM · CKUT</option>
+        <option value="https://www.thebeat925.ca/">92.5 FM · The Beat</option>
+        <option value="https://www.chom.com/">97.7 FM · CHOM</option>
+        <option value="https://www.985fm.ca/">98.5 FM · Montréal</option>
+        <option value="https://www.cjlo.com/">1690 AM · CJLO</option>
+      </select>
+    </label>
+    <a id="mtl-radio-open" target="_blank" rel="noopener noreferrer" data-i18n="set.radioOpen" style="display:inline-block;padding:12px 0;color:inherit;text-decoration:underline">Ouvrir la station ↗</a>
+    <p data-i18n="set.radioHint" class="hint">La musique du jeu sera désactivée. Lancez le direct dans le nouvel onglet, puis revenez au jeu. Pour rétablir la musique, fermez cet onglet et cochez la case ci-dessus.</p>
     <p data-i18n="set.bgmOtherApp" class="hint">Pour écouter une autre application (Spotify, Musique, etc.), désactivez la musique du jeu. Si la lecture s’interrompt encore, coupez aussi les effets sonores.</p>
     <label><input id="sfx-on" type="checkbox" checked> <span data-i18n="set.sfx">Volume des effets sonores</span> <input id="sfx-vol" type="range" min="0" max="100" step="5" value="80"> <output id="sfx-vol-v">80 %</output></label>
     <label><input id="sfx-type" type="checkbox" checked> <span data-i18n="set.sfxType">Bips des dialogues</span></label>
