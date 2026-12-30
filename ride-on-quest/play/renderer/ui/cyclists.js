@@ -226,7 +226,20 @@
     update(0,0,0);
     return {group,update};
   }
-  // Keep the RPG class for training and progression. The rider is visual only.
+  // Existing records, training plans and shared ghosts use these stable keys.
+  const slots = {single:'warrior', uni:'wizard', cargo:'monk', office:'priest'};
+  const legacy = {warrior:'single', wizard:'uni', monk:'cargo', priest:'office',
+    valkyrie:'single', elf:'uni', samurai:'cargo', mercenary:'office'};
+  function resolve(id, savedKey) {
+    return rider(id) || rider(legacy[id]) || rider(legacy[savedKey]) || rider('single');
+  }
+  function select(settings, id) {
+    settings.cyclist = resolve(id, settings.rideHero).id;
+    settings.rideHero = slots[settings.cyclist];
+  }
+  for (const [key, profile] of Object.entries(RQ.data?.HEROES || {})) {
+    profile.n = resolve(key).name;
+  }
   const poses = ['ready', 'step', 'swing', 'hurt'];
   function rider(id) {
     return Object.hasOwn(names, id) ? {id, name: names[id], sprite: 'cyclist-' + id} : null;
@@ -239,5 +252,5 @@
     return { url: '../assets/hero/cyclists/' + who.id + '-' + (pose || 'ready') + '.webp',
       w: 144, h: 144, scale: (view === 'front' ? 28 : 36) / 144 };
   }
-  RQ.cyclists={names,create,rider,sprite};
+  RQ.cyclists={names,create,rider,sprite,resolve,select};
 })(window.RQ);

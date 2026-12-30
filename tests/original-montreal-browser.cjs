@@ -73,7 +73,7 @@ const prior={'rq.lang':'en','rq.settings':JSON.stringify({rider:69,ftp:187,units
         const road=r.net.roads[r.road],a=road.grid[i.i],b=road.grid[i.i+1];
         const err=RQ.montreal?Math.hypot(x-.5-a[1]-(b[1]-a[1])*i.t,y-.5-a[0]-(b[0]-a[0])*i.t)*25:null;
         return {...proof,mapErrorMetres:err,world:RQ.mapData.worldId||'legacy',distance:r.ridden,road:i.roadName,
-          heroFrames:__rq.heroFrames,clock:r.clock,grade:i.grade,mass:RQ.ui.massKg(),
+          cyclist:!!__rq.scene.getObjectByName("player-cyclist"),clock:r.clock,grade:i.grade,mass:RQ.ui.massKg(),
           canvas:document.querySelectorAll('.ride3d canvas').length,
           pilot:performance.getEntriesByType('resource').some(r=>r.name.endsWith('/pilot.mjs')),
           landmark:!!__rq.scene.getObjectByName('clock'),errors:__rq.errors};
@@ -82,7 +82,7 @@ const prior={'rq.lang':'en','rq.settings':JSON.stringify({rider:69,ftp:187,units
       assert.deepEqual(state.errors,[]);
       assert.equal(state.world,city?'montreal':'legacy');
       assert.equal(state.clocks,1);assert.equal(state.subscriptions,1);assert.equal(state.starts,1);
-      assert.equal(state.canvas,1);assert.equal(state.pilot,false);assert.ok(state.heroFrames>0);
+      assert.equal(state.canvas,1);assert.equal(state.pilot,false);assert.ok(state.cyclist);
       if(city){
         assert.ok(state.mapErrorMetres<.1);
         assert.equal(state.road,side==='left'?'Rue Saint-Paul Est':'Route verte - Axe 1');

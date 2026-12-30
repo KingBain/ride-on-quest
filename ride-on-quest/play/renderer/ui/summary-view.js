@@ -41,14 +41,7 @@
       </div>`;
     const q = s => screen.querySelector(s);
     const rider = RQ.riderPortrait(o.cyclist);
-    if (rider) {
-      q('.brand').replaceChildren(rider);
-    } else if (o.hero && RQ.data.HEROES[o.hero]) {
-      const portrait = U.el('img', 'mt-art');
-      portrait.alt = RQ.data.HEROES[o.hero].n;
-      U.setSprite(portrait, o.hero);
-      q('.brand').replaceChildren(portrait);
-    }
+    if (rider) q('.brand').replaceChildren(rider);
 
     // ゾーン：横棒（値は棒の先に。色は段階、文字は文字の色）
     const maxZ = Math.max(1, ...r.zones.map(z => z.sec));

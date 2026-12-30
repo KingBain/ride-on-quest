@@ -10,11 +10,7 @@
   // body 服、trim 帯やふち、legs 脚、boots 靴、robe 長い服、cape マント、weapon（sword | staff | mace | club | kanabo | spear | axe | dagger | lute | bow | flask）、
   // shield 盾の色、ears（pointy）、tusks 牙、beard ひげ、stripes 虎の皮の縞、cracks 溶岩のひび、eye 目の色
   const H = {
-    // 主人公
-    warrior:   { skin: '#f0c090', hair: '#6a4020', hat: 'helm', metal: '#c8ccd8', body: '#b83a30', trim: '#e8c040', legs: '#5a4a3a', boots: '#4a3020', cape: '#2a50a0', weapon: 'sword', shield: '#2a50a0' },
-    wizard:    { skin: '#f6d0a8', hair: '#e8b030', style: 'long', hat: 'wizard', hatc: '#5a3aa0', body: '#5a3aa0', trim: '#e8c040', robe: true, weapon: 'staff', orb: '#e05a90' },
-    monk:      { skin: '#f0c090', hair: '#3a2a20', style: 'pony', hat: 'band', hatc: '#d03030', body: '#e88a20', trim: '#3a2a20', legs: '#e88a20', boots: '#3a2a20', weapon: null },
-    priest:    { skin: '#f0c090', hair: '#7a5030', hat: 'cap', hatc: '#2a7ab0', body: '#2a7ab0', trim: '#f0e8d0', robe: true, weapon: 'mace', metal: '#c8ccd8' },
+
     queen:     { skin: '#f6d0a8', hair: '#c05030', style: 'long', hat: 'crown', body: '#a02040', trim: '#f0d060', robe: true, cape: '#f0f0f0', weapon: 'staff', orb: '#60c0f0' },
     // 島の人たち
     elder:     { skin: '#e8b890', hair: '#e0e0e0', style: 'bald', beard: '#e0e0e0', body: '#7a6a4a', trim: '#4a3a2a', robe: true, weapon: 'staff', orb: null },
@@ -22,16 +18,14 @@
     fairy:     { skin: '#f8e0c8', hair: '#80e0a0', style: 'long', hat: 'tiara', body: '#a0e0f0', trim: '#ffffff', robe: true, wings: '#e0f8ff' },
     alchemist: { skin: '#f0c090', hair: '#4a3020', hat: 'hood', hatc: '#4a7a40', body: '#4a7a40', trim: '#c0a060', robe: true, weapon: 'flask' },
     rogue:     { skin: '#e8b890', hair: '#2a2a2a', hat: 'hood', hatc: '#3a3a3a', body: '#4a4a4a', trim: '#8a5a2a', legs: '#3a3020', boots: '#2a2018', weapon: 'dagger' },
-    mercenary: { skin: '#d8a070', hair: '#2a1a10', beard: '#2a1a10', body: '#6a5a40', trim: '#3a2a1a', legs: '#4a3a2a', boots: '#2a1a10', weapon: 'sword' },
+
     bard:      { skin: '#f0c090', hair: '#c08030', hat: 'cap', hatc: '#2a8a50', body: '#2a8a50', trim: '#e8c040', legs: '#7a3a2a', boots: '#4a2a1a', weapon: 'lute' },
     seer:      { skin: '#f0c090', hair: '#202040', style: 'long', hat: 'hood', hatc: '#402060', body: '#402060', trim: '#e8c040', robe: true },
     astro:     { skin: '#f0c090', hair: '#e0e0e0', beard: '#e0e0e0', hat: 'wizard', hatc: '#20306a', body: '#20306a', trim: '#e8e080', robe: true, weapon: 'staff', orb: '#f0f080' },
     merchant:  { skin: '#f0c090', hair: '#6a4020', hat: 'cap', hatc: '#a06a30', body: '#c0a070', trim: '#6a4020', legs: '#5a4a3a', boots: '#3a2a1a' },
     fisher:    { skin: '#c88a60', hair: '#3a2a20', beard: '#3a2a20', hat: 'cap', hatc: '#e0d0a0', body: '#3a6a9a', trim: '#e0d0a0', legs: '#4a4a5a', boots: '#2a2a30', weapon: 'spear' },
     child:     { skin: '#f6d0a8', hair: '#a06030', body: '#e05a5a', trim: '#ffffff', legs: '#4a6a9a', boots: '#3a2a20', small: true },
-    valkyrie:  { skin: '#f6d0a8', hair: '#f0e0a0', style: 'long', hat: 'helm', metal: '#e0e4f0', wingHelm: true, body: '#c0c8d8', trim: '#3a60b0', legs: '#3a60b0', boots: '#8a6a3a', weapon: 'spear', shield: '#3a60b0' },
-    elf:       { skin: '#f6d8b8', hair: '#e8d070', style: 'long', ears: 'pointy', body: '#3a7a3a', trim: '#8a6a3a', legs: '#4a5a3a', boots: '#5a3a20', weapon: 'bow' },
-    samurai:   { skin: '#f0c090', hair: '#1a1a1a', style: 'pony', body: '#f0ece0', trim: '#b83a30', legs: '#2a3050', boots: '#3a2a20', weapon: 'sword', metal: '#c8ccd8' },   // 仮（後ろ姿の絵が無いとき。2D の正面・横・戦闘は assets/hero/samurai_*）。傭兵は村人の後ろ姿の絵がある
+
     // 人型の敵（鬼と、溶岩の魔人）
     imp:       { skin: '#8aa060', hair: '#2a2a20', style: 'bald', hat: 'horns', horn: '#f0e0c0', tusks: true, eye: '#f0e020', body: '#a07a40', trim: '#5a3a20', legs: '#8aa060', boots: '#5a3a20', weapon: 'club', small: true },
     hunter:    { skin: '#8a7aa0', hair: '#2a2030', style: 'long', hat: 'horns', horn: '#f0e0c0', eye: '#f0e020', body: '#4a5a3a', trim: '#8a6a3a', legs: '#3a3a2a', boots: '#2a2018', cape: '#3a2a20', weapon: 'bow' },
@@ -274,23 +268,14 @@
   // id の絵。view：front | side | back、frame：0〜2
   // id の絵。本番の敵の絵（assets/enemy/、tools/build_enemy_art.py が作る）があれば、正面はそれを使う。
   // そのときは canvas が無く url だけ。scale は仮の絵と同じ大きさで出るように、rows（仮の絵の何行ぶんか）から決める
-  // 主人公の本番の絵（assets/hero/、tools/build_hero_art.py が作る）は、manifest に載っている向きだけ使う。
-  // 後ろ姿は 0＝立ち、1・2＝左右の足。右向きは立ちと歩きの2コマなので、frame 2（もう片足）は立ちを出す（歩き・立ちを交互に）
-  const ART = root.RQ.enemyArt || {}, HERO = root.RQ.heroArt || {}, NPC = root.RQ.npcArt || {};
-  const heroFile = (view, frame) => view === 'side' ? [0, 1, 0][frame] || 0 : view === 'front' ? 0 : frame;
-  // variant（1〜3）：主人公の正面の色違い（assets/hero/<ID>_front_0_v<n>.png。tools/hero_variants_2d.py。2026-11-10 ユーザー判断 86A：
-  // ペースメーカー・旅人の 2D の顔を、3D の色違い〔game/herocolors.js〕とそろえる）。絵が無ければ元の色
-  const VAR = root.RQ.heroVariants || {};
-  function get(id, view = 'front', frame = 0, variant = 0) {
-    const rider = root.RQ.cyclists?.sprite(id, view, frame);
+  const ART = root.RQ.enemyArt || {}, NPC = root.RQ.npcArt || {};
+  function get(id, view = 'front', frame = 0) {
+    const mapped = Object.hasOwn(root.RQ.data?.HEROES || {}, id)
+      ? root.RQ.cyclists.resolve(id).sprite : id;
+    const rider = root.RQ.cyclists?.sprite(mapped, view, frame);
     if (rider) return rider;
     const monster = root.RQ.data?.ENEMIES?.[id];
     if (monster?.sprite) return { url: monster.sprite, w: 116, h: 116, scale: (monster.kind === 'boss' ? 36 : 28) / 116 };
-    if (variant && view === 'front' && HERO[id] && HERO[id].front && variant <= (VAR[id] || 0)) {
-      const key = `${id}/front/v${variant}`;
-      if (!cache.has(key)) { const f = HERO[id].front; cache.set(key, { canvas: null, url: `../assets/hero/${id}_front_0_v${variant}.png`, w: f.w, h: f.h, scale: HERO[id].rows / (f.body || f.h) }); }
-      return cache.get(key);
-    }
     const key = `${id}/${view}/${frame}`;
     if (cache.has(key)) return cache.get(key);
     const la = view === 'left' && ART[id] && ART[id].side;   // 敵の左向き（戦闘を横から見る形）。絵が無い敵は正面の絵
@@ -298,20 +283,10 @@
     if (view === 'left') { const out = get(id, 'front', frame); cache.set(key, out); return out; }
     const a = view === 'front' && ART[id];
     if (a) { const out = { canvas: null, url: `../assets/enemy/${id}.png`, w: a.w, h: a.h, scale: a.rows / a.h }; cache.set(key, out); return out; }
-    const na = view === 'front' && !(HERO[id] && HERO[id].front) && NPC[id];   // NPC と女王の正面（assets/npc/。tools/build_object_art.py）。主人公は主人公の絵（assets/hero）が先
+    const na = view === 'front' && NPC[id];   // NPC と女王の正面（assets/npc/。tools/build_object_art.py）。主人公は主人公の絵（assets/hero）が先
     if (na) { const out = { canvas: null, url: `../assets/npc/${id}.png`, w: na.w, h: na.h, scale: na.rows / na.h }; cache.set(key, out); return out; }
-    if (view === 'battle') {   // 主人公の戦闘ポーズ（右向き。0＝構え・1＝踏み込み・2＝振り抜き・3＝よろけ）。絵が無ければ右向きの立ち
-      const ba = HERO[id] && HERO[id].battle;
-      if (!ba) { const out = get(id, 'side', 0); cache.set(key, out); return out; }
-      const out = { canvas: null, url: `../assets/hero/${id}_battle_${frame}.png`, w: ba.w, h: ba.h, scale: HERO[id].rows / (ba.body || ba.h) }; cache.set(key, out); return out;   // 大きさは体の高さ body が基準（武器を上げたコマで画面が大きくならず、歩く姿と体の大きさがそろう。2026-10-25 ユーザー判断。前は絵の高さが基準になっていた）
-    }
-    const ra = view === 'run' && HERO[id] && HERO[id].run;   // 主人公の走る後ろ姿（2026-10-24。4コマ。assets/hero/<ID>_run_<コマ>.png）。絵が無ければ後ろ姿の歩き
-    if (view === 'run' && !ra) { const out = get(id, 'back', [0, 1, 0, 2][frame] || 0); cache.set(key, out); return out; }
-    if (ra) { const out = { canvas: null, url: `../assets/hero/${id}_run_${frame}.png`, w: ra.w, h: ra.h, scale: HERO[id].rows / (ra.body || ra.h) }; cache.set(key, out); return out; }
     const nb = view === 'back' && NPC[id] && NPC[id].back;   // NPC の後ろ姿（旅人の見た目。0＝立ち・1＝左足・2＝右足。assets/npc/<ID>_back_<コマ>.png）
     if (nb) { const out = { canvas: null, url: `../assets/npc/${id}_back_${frame}.png`, w: nb.w, h: nb.h, scale: NPC[id].rows / (nb.body || nb.h) }; cache.set(key, out); return out; }
-    const ha = HERO[id] && HERO[id][view];
-    if (ha) { const out = { canvas: null, url: `../assets/hero/${id}_${view}_${heroFile(view, frame)}.png`, w: ha.w, h: ha.h, scale: HERO[id].rows / (ha.body || ha.h) }; cache.set(key, out); return out; }   // body があれば体の高さが基準（防御のコマ guard を戦闘のコマと同じ大きさに）
     let canvas, scale = 1;
     if (H[id]) { canvas = drawHuman(H[id], view, frame); scale = H[id].big || (H[id].small ? 0.8 : 1); }
     else if (GRID[id]) { canvas = drawGrid(GRID[id], view === 'side'); scale = GRID_SCALE[id] || 1; }   // 獣は左向きに描いてある。side（右向き）は反転
@@ -320,17 +295,6 @@
     cache.set(key, out);
     return out;
   }
-  const has = id => !!(H[id] || GRID[id]);
-  const canRun = id => !!(HERO[id] && HERO[id].run);   // 走る後ろ姿の絵があるか
-  // 後ろ姿の 2D の絵（assets/hero の back）があるか。無い人（2026-11-05 時点でエルフ・ワルキューレ・侍・傭兵）は、コードの仮の絵を 3D の島に出さない（view3d.js。ユーザー判断「1a」）
-  const hasBack = id => !!(HERO[id] && HERO[id].back);
-
-  // 歩きの動き（絵は 立ち・足・立ち・もう片足 の4コマ。コマの間は、体の弾み・つぶれ・傾きを連続で補う）。
-  // cyc＝歩きの周回数（1周で4コマ。コマは 0・.25・.5・.75）。立ち＝高い、足を着く＝低い。返す値：h 0〜1（高さ）、sy・sx 板の伸び縮み、roll 傾き（ラジアン）
-  function walkPose(cyc) {
-    const h = 0.5 + 0.5 * Math.cos(4 * Math.PI * cyc), lo = 1 - h;
-    return { h, sy: 1 - 0.05 * lo, sx: 1 + 0.03 * lo, roll: 0.06 * Math.sin(2 * Math.PI * cyc) };
-  }
-
-  root.RQ.sprites = { get, has, canRun, hasBack, walkPose };
+  const has = id => !!(H[id] || GRID[id] || Object.hasOwn(root.RQ.data?.HEROES || {}, id));
+  root.RQ.sprites = { get, has };
 })(window);

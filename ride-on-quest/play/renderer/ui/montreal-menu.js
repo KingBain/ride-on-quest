@@ -69,26 +69,23 @@
       menu.append(logo, element('div', 'mt-city', 'MONTRÉAL'), actions);
     }
 
-    function riders(heroes = false) {
+    function riders() {
       stage('mt-riders');
       const grid = element('div', 'mt-grid');
-      const roster = heroes ? RQ.data.HERO_PLAY.map(id => [id, RQ.data.HEROES[id].n])
-        : Object.entries(RQ.cyclists.names);
-      roster.forEach(([id, name], i) => {
+      Object.entries(RQ.cyclists.names).forEach(([id, name], i) => {
         const card = button('', () => {
-          settings.cyclist = heroes ? null : id;
-          if (heroes) settings.rideHero = id;
+          RQ.cyclists.select(settings, id);
           save();
           routes();
         }, 'mt-card');
-        const art = element(heroes ? 'img' : 'span', 'mt-art sprite-' + i);
-        if (heroes) { art.alt = ''; RQ.ui.setSprite(art, id); }
+        const art = element('span', 'mt-art sprite-' + i);
+        card.setAttribute('aria-label', name);
         card.append(art, element('span', '', name));
-        if (id === (settings.cyclist || settings.rideHero)) card.classList.add('chosen');
+        if (id === settings.cyclist) card.classList.add('chosen');
         grid.append(card);
       });
       const nav = element('div', 'mt-nav');
-      nav.append(button((fr ? '‹ Accueil' : '‹ Title'), title), button(heroes ? (fr ? 'Cyclistes' : 'Cyclists') : (fr ? 'Héros' : 'RPG heroes'), () => riders(!heroes)));
+      nav.append(button(fr ? '‹ Accueil' : '‹ Title', title));
       menu.append(element('h2', '', (fr ? 'Choisissez votre cycliste' : 'Choose your rider')), grid, nav);
     }
 
@@ -171,11 +168,7 @@
     else if (target) {
       history.replaceState(history.state, '', location.pathname + location.search);
       const rider = incoming.get('rider');
-      if (Object.hasOwn(RQ.cyclists.names, rider)) settings.cyclist = rider;
-      else if (RQ.data.HERO_PLAY.includes(rider)) {
-        settings.cyclist = null;
-        settings.rideHero = rider;
-      }
+      if (rider) RQ.cyclists.select(settings, rider);
       settings.courseId = target.id;
       routes();
     }

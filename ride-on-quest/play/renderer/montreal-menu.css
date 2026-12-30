@@ -44,7 +44,6 @@ html.mtl-loading #boot-loading { text-shadow: 2px 2px 2px black; }
   background:linear-gradient(#2d2357f2,#584578ed 68%,#211938 69%); padding:.5em .1em;
 }
 .mt-art { display:block; width:min(100%,32cqh); aspect-ratio:112/96; background:url(riders.png) 0 center/400% 100%; margin-bottom:.45em }
-img.mt-art { background:none; object-fit:contain }
 .sprite-1 { background-position:33.333% center }
 .sprite-2 { background-position:66.667% center }
 .sprite-3 { background-position:100% center }

@@ -5,8 +5,8 @@
   const D = root.RQ.data, C = root.RQ.course, TK = root.RQ.talks, TR = root.RQ.trainer, S = TR.state, U = root.RQ.ui, t = root.RQ.i18n.t;
 
   function fieldView(screen, run, opts = {}) {
-    const rider = root.RQ.cyclists.rider(run.cyclist);
-    const hero = D.HEROES[run.heroId], seg = C.seg(run);
+    const rider = root.RQ.cyclists.resolve(run.cyclist, run.heroId);
+    const seg = C.seg(run);
     const W = opts.world;
     if (!W) U.setBg(null);   // 3D が作れないときの代わりの画面は黒地（主人公と会話が見やすい。2026-10-23：トリスケリオンの場面の絵と古い場所の名前をやめた）
     screen.innerHTML = `
@@ -23,9 +23,9 @@
     const layers = [...screen.querySelectorAll('.scene')];
     let front = 0, crank = 0, still = 0, placeT = 0, ended = false, shownEnd = null;
     const walker = q('.walker'), face = q('.talk-face'), heroFace = q('.talk-hero');
-    U.setSprite(heroFace, rider?.sprite || run.heroId, 'front', 0, 0.9);
+    U.setSprite(heroFace, rider.sprite, 'front', 0, 0.9);
     const UNIT = 1.25;   // 絵の1ドットの高さ（画面の高さの %）
-    if (!W) U.setSprite(walker.firstChild, run.heroId, 'side', 0, UNIT);
+    if (!W) U.setSprite(walker.firstChild, rider.sprite, 'side', 0, UNIT);
 
     // 場面の絵は出さない（3D のときは、場所の名前は世界の側が出す。3D が無いときは島の地図のまま）
     function showScene() {}
@@ -42,7 +42,7 @@
 
     function speaker(talk, who) {
       if (who === 'npc') return talk.char ? root.RQ.i18n.cap((TK.NPCS[talk.char] || D.ENEMIES[talk.char]).n) : talk.name ? root.RQ.i18n.cap(talk.name) : '';   // name：道端に立たない人（女王）
-      if (who === 'hero') return rider?.name || hero.n;
+      if (who === 'hero') return rider.name;
       return '';
     }
     // せりふは「＊「……」」の形で、1字ずつ出す。スマホの縦では 3 行までずつ、次の窓に送る（U.talkPages。窓の数は course.js が run.talkPages で聞く）
@@ -127,10 +127,8 @@
       const per = seg.sec / seg.scenes.length, p = (f.t - f.scene * per) / per;
       layers[front].style.transform = `scale(1.14) translateX(${(3 - p * 6).toFixed(2)}%)`;
       if (moving) crank += S.cad / 60 * dt;
-      // 回転数に合わせて歩く。会話中と止まっているときは立つ
-      const walk = !f.talk && moving;
-      U.setSprite(walker.firstChild, run.heroId, 'side', walk ? 1 + Math.floor(crank * 2) % 2 : 0, UNIT);
-      if (walk) { const w = root.RQ.sprites.walkPose(crank); walker.style.transform = `translateY(${(-1.5 * w.h).toFixed(2)}cqh) rotate(${w.roll.toFixed(3)}rad) scale(${w.sx.toFixed(3)}, ${w.sy.toFixed(3)})`; walker.style.transformOrigin = '50% 100%'; } else walker.style.transform = '';   // 1歩ごとに弾み、つぶれ、傾く（sprites.js の walkPose）
+      const sway = moving && !f.talk ? 0.03 * Math.sin(crank * Math.PI * 2) : 0;
+      walker.style.transform = 'rotate(' + sway + 'rad)';
       if (placeT > 0 && (placeT -= dt) <= 0) q('.place').classList.remove('on');
     }
 

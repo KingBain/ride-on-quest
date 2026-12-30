@@ -47,11 +47,11 @@
     RD.setTunnels(ride, net);   // トンネルの中では矢印を出さない（view3d が net.placed を置いたあと）
     const NT = root.RQ.npcTalk, TK = root.RQ.talks, side = !race && o.talkLog && root.RQ.roadside ? root.RQ.roadside.create({ net, ride, v3 }) : null;
     let freeN = 0, storyDone = false, soon = null, talk = null, stopType = null;
-    const rider = root.RQ.cyclists.rider(o.cyclist);
+    const rider = root.RQ.cyclists.resolve(o.cyclist, o.heroId);
     const face = q('.talk-face'), heroFace = q('.talk-hero');
-    if (o.heroId) U.setSprite(heroFace, rider?.sprite || o.heroId, 'front', 0, 0.9);
+    if (o.heroId) U.setSprite(heroFace, rider.sprite, 'front', 0, 0.9);
     function showLine() {
-      const [who, text] = talk.x.lines[talk.line], name = who === 'npc' ? root.RQ.i18n.cap((TK.NPCS[talk.x.char] || { n: '' }).n) : who === 'hero' && o.heroId ? rider?.name || D.HEROES[o.heroId].n : '';
+      const [who, text] = talk.x.lines[talk.line], name = who === 'npc' ? root.RQ.i18n.cap((TK.NPCS[talk.x.char] || { n: '' }).n) : who === 'hero' && o.heroId ? rider.name : '';
       q('.talk .who').textContent = name; q('.talk .who').hidden = !name;
       if (stopType) stopType();
       // スマホの縦では話の窓を 3 行までずつ、次の窓に送る（2026-11-09 試走 指摘 7・判断 67A。U.talkPages。窓 1 つにつき TALK_LINE_SEC 秒）
