@@ -71,7 +71,7 @@ function pier(parts,height,start,end,z) {
   }
 }
 
-function vessel(T,parts,height,[x,z,kind,length,beam,start]) {
+export function vessel(T,parts,height,[x,z,kind,length,beam,start]) {
   if(start) pier(parts,height,start,x-beam/2-.6,z);
   const large=length>30,deck=height(x,z)+(large?3.8:1.15);
   const navy=0x18374c,cream=0xfff3d5,red=0xc7472c,glass=0x23566a;

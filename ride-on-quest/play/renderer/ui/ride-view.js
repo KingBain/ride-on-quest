@@ -13,7 +13,7 @@
   function rideView(screen, o, opts = {}) {
     const net = o.net;
     const race = o.race, RC = root.RQ.race, ranks = race ? race.ghosts.length + 1 : 0;
-    const ride = race ? RD.createRide({ net, start: race.su.start, minutes: 180, force: race.su.force, quiet: true, goal: race.su.goal }) : RD.createRide({ net, start: o.start, minutes: o.minutes, plan: o.plan });
+    const ride = race ? RD.createRide({ net, start: race.su.start, minutes: 180, force: race.su.force, quiet: true, goal: race.su.goal }) : RD.createRide({ net, start: o.start, minutes: o.goal ? Infinity : o.minutes, goal: o.goal, plan: o.plan });
     root.__rq.ride = ride;   // テスト用
     U.setBg(null);
     screen.innerHTML = `
@@ -156,8 +156,8 @@
       // 表示（勾配・標高・速さは走行データの表示に出す）
       if (race) { q('.r-dist').textContent = t('race.rankOf', { rank, total: ranks }); togo(); }
       else {
-        q('.r-dist').textContent = `${t('ride.ridden', { km: RQ.units.dist(ride.ridden / 1000, 2) })}　${nm(net.roads[ride.road].name)}　${overtime ? t('ride.over', { t: U.mmss(ride.clock - overtime) }) : t('ride.left', { t: U.mmss(ride.total - ride.clock) })}`;
-        q('.rplate .progress > i').style.width = `${overtime ? 100 : ride.clock / ride.total * 100}%`;
+        q('.r-dist').textContent = `${t('ride.ridden', { km: RQ.units.dist(ride.ridden / 1000, 2) })}　${nm(net.roads[ride.road].name)}　${o.goal ? RQ.units.dist((o.goal-ride.ridden)/1000,1)+' left' : overtime ? t('ride.over', { t: U.mmss(ride.clock - overtime) }) : t('ride.left', { t: U.mmss(ride.total - ride.clock) })}`;
+        q('.rplate .progress > i').style.width = `${o.goal ? 100*ride.ridden/o.goal : overtime ? 100 : ride.clock / ride.total * 100}%`;
       }
       turn.update(!race && ride.approached && !RD.inTunnel(ride) ? RD.choice(ride) : null);
       still = moving ? 0 : still + dt; q('.idle').hidden = still < 3;

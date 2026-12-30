@@ -52,6 +52,19 @@ export const portEncounter={
 };
 
 export async function loadGame(RQ,T) {
+  if(RQ.experiment.tour){
+    const [{createIsland,ribbon},{mountTour},atlas]=await Promise.all([
+      import('../montreal/island.mjs'),import('../montreal/tour-scene.mjs'),
+      new T.TextureLoader().loadAsync(new URL('../montreal/facades/atlas.svg',import.meta.url).href)
+    ]);
+    const {map,net}=createIsland(RQ.roadnet),path=ribbon(net),env=climate({});
+    RQ.mapData=map;
+    RQ.data.WORLD.island='Montréal';
+    RQ.montreal={tour:true,net,seasonSettings,groundAt:path.groundAt,
+      applySettings(settings){Object.assign(env,climate(settings));},
+      mount:scene=>mountTour(T,scene,path,atlas,env)};
+    return;
+  }
   const {grid,shore,graph}=await loadTerrain(T);
   const {map,net}=adaptWorld(graph,grid,RQ.roadnet);
   const assets=await prepareStreet(T,{grid,graph,shore:shore.image});
