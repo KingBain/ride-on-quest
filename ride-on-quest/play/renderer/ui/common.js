@@ -76,6 +76,21 @@
       mapImg.width=MAP_W;mapImg.height=MAP_H;
       const g=mapImg.getContext('2d'),grid=root.RQ.montreal.grid;
 
+      if(root.RQ.montreal.tour){
+        const {island,roads}=root.RQ.mapData;
+        mapImg.width=island.cols;mapImg.height=island.rows;
+        g.fillStyle='#226481';g.fillRect(0,0,island.cols,island.rows);
+        g.beginPath();
+        for(const e of roads.edges)for(const [r,c] of e.pts)g.lineTo(c+.5,r+.5);
+        g.closePath();g.fillStyle='#74895a';g.fill();
+        g.strokeStyle='#cfb782';g.lineWidth=24;g.stroke();
+        g.fillStyle='#436443';
+        island.elev.forEach((line,r)=>{
+          const start=line.findIndex(h=>h>65);
+          if(start>=0)g.fillRect(start,r,line.findLastIndex(h=>h>65)-start+1,1);
+        });
+        return mapImg;
+      }
       for(let i=0;i<grid.heights.length;i++) {
         g.fillStyle=grid.water[i]?'#226481':grid.heights[i]>50?'#46644b':'#786956';
         g.fillRect(i%241,Math.floor(i/241),1,1);
@@ -100,7 +115,10 @@
   function drawMap(cv, net, { hi = null, w = cv.clientWidth, h = cv.clientHeight, lineW = 3, view = null, bold = false, onLoad } = {}) {
     if (!w) return false;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    if (root.RQ.montreal && !view) view=portView;
+    if (root.RQ.montreal && !view) {
+      const {cols,rows}=root.RQ.mapData.island;
+      view=root.RQ.montreal.tour?{x:0,y:0,w:cols,h:rows}:portView;
+    }
     const g = cv.getContext('2d'), im = mapImage(), v = view || { x: 0, y: 0, w: MAP_W, h: MAP_H }, sc = view ? Math.min(w / v.w, h / v.h) : Math.min(w / MAP_W, h / MAP_H);
     g.clearRect(0, 0, w, h);
     if (!root.RQ.montreal && (!im.complete || !im.naturalWidth)) { im.addEventListener('load', () => { drawMap(cv, net, { hi, w, h, lineW, view, bold }); if (onLoad) onLoad(); }, { once: true }); return false; }
@@ -143,11 +161,12 @@
       const w = mm.clientWidth, h = mm.clientHeight; if (!w) return;
       const p = here();
       if (root.RQ.montreal) {
+        const {cols,rows}=root.RQ.mapData.island;
         if (!view) view=portView;
         const [x,y]=mapXY(p.lat,p.lon);
         if (x<view.x+6 || y<view.y+6 || x>view.x+view.w-6 || y>view.y+view.h-6) {
-          view={...portView,x:Math.max(0,Math.min(MAP_W-portView.w,x-portView.w/2)),
-            y:Math.max(0,Math.min(MAP_H-portView.h,y-portView.h/2))};
+          view={...portView,x:Math.max(0,Math.min(cols-portView.w,x-portView.w/2)),
+            y:Math.max(0,Math.min(rows-portView.h,y-portView.h/2))};
           bw=0;
         }
       } else if (opts.crop && (!view || bw !== w)) view = cropView(w, h);

@@ -103,7 +103,7 @@ function wing(T,side) {
   return mesh;
 }
 
-export function mountWildlife(T,scene,grid,{pools,flights}) {
+export function mountWildlife(T,scene,grid,{pools,flights},waterHeight=(x,z)=>groundAt(grid,x,z)) {
   const total=list=>list.reduce((n,p)=>n+p.count,0);
   function instances(name,source,n) {
     const mesh=new T.InstancedMesh(source.geometry,source.material,n);
@@ -130,7 +130,7 @@ export function mountWildlife(T,scene,grid,{pools,flights}) {
         if(Math.hypot(x-pool.x,z-pool.z)>160)continue;
         for(let i=0;i<pool.count;i++) {
           const p=swimmer(pool,i,time);
-          put(swimming,p,groundAt(grid,p.x,p.z)+.09+p.bob,0,i===0?1.35:1.12);
+          put(swimming,p,waterHeight(p.x,p.z)+.09+p.bob,0,i===0?1.35:1.12);
         }
       }
       for(const flock of flights) {
