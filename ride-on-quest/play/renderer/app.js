@@ -1725,6 +1725,7 @@ function boot() {
   // （戦闘のドラム・3D の世界も止まる。記録の時刻は一時停止と同じく pauseMs でずらすので、FIT は1つのまま）。漕ぎ出したら続ける。レースは止めない
   const AUTO_PAUSE = 2;
   let still = 0, autoPaused = false;
+  let lastRideSample = -Infinity;
   const ERG_OFF_SEC = 20; let ergOff = 0;   // ERG の目標とパワーが離れている秒数
   // 時計の中の例外で、毎コマの処理（HUD・戦闘・負荷の頼み）が止まらないようにする（2026-11-07 試走「画面表示が変わらないのに ERG が強いまま」）。
   // 部分ごとに捕まえて記録し（window.__rq.errors と Bluetooth の記録）、次のコマも続ける。負荷の頼みが止まったら、trainer.js の見張りが ERG を下げる
@@ -1789,6 +1790,16 @@ function boot() {
     skipBtn.hidden = !(run && !run.done && !paused && view && view.kind === 'battle' && view.canSkip && view.canSkip());
     if (!ftpBox.hidden) ftpBox.querySelector('b').textContent = `${U.ftp()} W`;
     const h = (world && world.hudInfo()) || (view && view.hudInfo && view.hudInfo()) || { ele: 0, grade: S.grade, v };   // 3D の中では、その速さ
+    // Pair the displayed road speed and grade with the existing local FTMS
+    // log. No location or rider weight. Skip pauses and background catch-up.
+    if (draw && !halt && (world || view?.hudInfo) && S.src === 'ble' &&
+        S.proto === 'FTMS' && now - lastRideSample >= 1000) {
+      lastRideSample = now;
+      TR.note('ridePhysics', JSON.stringify({
+        kph: +(h.v * 3.6).toFixed(2), grade: +h.grade.toFixed(5),
+        watts: S.power, cadence: S.cad, stale: !!S.stale
+      }));
+    }
     {
       // 残り時間：旅は旅の終わりまで（戦闘中はその経過も引く）、フリーライドは選んだ時間まで、1戦だけはその戦闘の終わりまで
       const left = run ? (run.done ? null : Math.min(run.total, run.endPlan || Infinity) - run.clock - (view && view.elapsed ? view.elapsed() : 0))   // 組んだ長さ（見通し）まで
