@@ -540,11 +540,11 @@ function boot() {
       const logo=el('img','logo');
       logo.src=U.A+'ui/logo.webp';logo.alt='Ride on Quest';
       wrap.appendChild(logo);
-      wrap.appendChild(el('h2',null,(city.tour ? 'Montréal · Tour de l’île' : 'Montréal · Old Port')));
+      wrap.appendChild(el('h2',null,(city.tour ? 'Montréal · Island network' : 'Montréal · Old Port')));
       const free=el('button','free-btn',t('sel.free',{island:'Montréal'}));
       free.onclick=()=>showCourses({mode:'free'});
       wrap.appendChild(free);
-      const switchRoute=el('button','free-btn race-btn',city.tour?'Old Port · 5.2 km':'Tour de l’île · 117 km');
+      const switchRoute=el('button','free-btn race-btn',city.tour?'Old Port · 5.2 km':'Island network · 11 routes');
       switchRoute.onclick=()=>{
         const url=new URL(location.href);
         if(city.tour)url.searchParams.delete('route');
@@ -673,7 +673,7 @@ function boot() {
     mrow.appendChild(el('span', null, t('sel.today')));
     const lap=city?.tour && settings.fullLap!==false;
     if(city?.tour){
-      const full=el('button','min'+(lap?' on':''),'Full lap');
+      const full=el('button','min'+(lap?' on':''),'Full route');
       full.onclick=()=>{
         settings.fullLap=true;saveJSON(SETTINGS_KEY,settings);
         mrow.querySelectorAll('button.min').forEach(x=>x.classList.toggle('on',x===full));
@@ -748,14 +748,14 @@ function boot() {
   // 2026-10-21 ユーザー判断：キャラ → コース → 右回り／左回り。コースは走り出す場所と向きだけを決める（走り出したあとは分かれ道を自由に選ぶ）。
   // 右回り＝コースの始点から（周回は時計回り）、左回り＝終点から（逆向き。周回は反時計回り）
   const courseOf = id => RQ.mapData.courses.find(c => c.id === id) || (city ? null : RQ.mapData.courses[0]);
-  const startLabel = (c, side) => city ? (city.tour?'': 'Waterfront') + t(side==='right'?'course.cw':'course.ccw') : side === 'right' ? t('course.from', { place: I18N.node(c.start) }) + (c.loop ? t('course.cw') : '') : t('course.from', { place: I18N.node(c.loop ? c.start : c.end) }) + (c.loop ? t('course.ccw') : '');
+  const startLabel = (c, side) => city?.tour && !c.loop ? c.labels.at(side==='right'?0:-1) : city ? (city.tour?'': 'Waterfront') + t(side==='right'?'course.cw':'course.ccw') : side === 'right' ? t('course.from', { place: I18N.node(c.start) }) + (c.loop ? t('course.cw') : '') : t('course.from', { place: I18N.node(c.loop ? c.start : c.end) }) + (c.loop ? t('course.ccw') : '');
   // o.host：走っている途中にコースを替える窓（openCourseSwitch）。画面は替えず、host に同じカード・回り方・ページを出し、o.onPick(courseId, side)・o.onBack()
   function showCourses(o = {}) {
     if (city && o.mode==='quest') return;
     const quest = o.mode === 'quest', hero = quest ? D.HEROES[o.hero] : null, inWin = !!o.host;
     if (!inWin) { swap(null); endWorld(); U.setBg('islandMap'); screen.innerHTML = ''; }
     const wrap = el('div', 'select courses' + (inWin ? ' course-switch-in' : ''));
-    wrap.appendChild(el('h2', null, inWin ? t('course.switchTitle') : quest ? t('course.titleQuest', { hero: hero.n }) : city ? (city.tour ? 'Montréal · Tour de l’île' : 'Montréal · Old Port') : t('course.titleFree', { island: D.WORLD.island })));
+    wrap.appendChild(el('h2', null, inWin ? t('course.switchTitle') : quest ? t('course.titleQuest', { hero: hero.n }) : city ? (city.tour ? 'Montréal · Island network' : 'Montréal · Old Port') : t('course.titleFree', { island: D.WORLD.island })));
     if (!inWin) wrap.appendChild(minutesRow());
     if (!quest && !inWin) {
       // 走るキャラ
@@ -782,16 +782,18 @@ function boot() {
     const sideRow = el('div', 'minutes course-start');
     for (const [id, cls] of [['right', 'r'], ['left', 'l']]) {
       const b = el('button', 'min side-btn ' + cls + (id === side ? ' on' : ''));
-      b.onclick = () => { side = id; settings.courseSide = id; saveJSON(SETTINGS_KEY, settings); sideRow.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+      b.onclick = () => { side = id; settings.courseSide = id; saveJSON(SETTINGS_KEY, settings); sideRow.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        if(city?.tour){showOnMap(); showPage(page);} };
       sideRow.appendChild(b);
     }
     if(city?.tour){
       const district=el('select','min');
       district.setAttribute('aria-label','Starting area');
-      for(const road of net.roads)district.add(new Option(road.name,road.id));
+      for(const road of net.roads.filter(r=>!r.kind))district.add(new Option(road.name,road.id));
       district.value=String(net.roads[settings.tourStart]?.id??0);
       district.onchange=()=>{settings.tourStart=Number(district.value);saveJSON(SETTINGS_KEY,settings);showOnMap();};
       sideRow.appendChild(district);
+      wrap.classList.add('island-network');
     }
     wrap.appendChild(sideRow);
     // 左に島の地図（ドット絵）。選んだコースの道を重ねる。右に「1 2 3」のページと、そのページのコースのカード（スクロールさせない）
@@ -799,7 +801,7 @@ function boot() {
     const pageRow = el('div', 'minutes course-pages'), row = el('div', 'course-cards');
     sideCol.appendChild(pageRow); sideCol.appendChild(row);
     body.appendChild(mapCv); body.appendChild(sideCol);
-    const all = RQ.mapData.courses, PER = 6, pages = Math.ceil(all.length / PER);
+    const all = RQ.mapData.courses, PER = city?.tour?1:6, pages = Math.ceil(all.length / PER);
     let sel = courseOf(settings.courseId), page = Math.floor(Math.max(0, all.indexOf(sel)) / PER);
     const cards = new Map();
     const go = () => (inWin ? o.onPick(sel.id, side) : askTrainer(() => (quest ? startRun(o.hero, sel.id, side) : startRide(sel.id, side))));
@@ -810,7 +812,8 @@ function boot() {
       if(!city?.tour)return;
       const {rows,cols}=RQ.mapData.island,ctx=mapCv.getContext('2d');
       const scale=Math.min(mapCv.width/cols,mapCv.height/rows);
-      const [r,c]=(net.roads[settings.tourStart]||net.roads[0]).grid[0];
+      const [r,c]=sel.loop?(net.roads[settings.tourStart]||net.roads[0]).grid[0]
+        : RQ.mapData.roads.nodes[side==='right'?sel.start:sel.end];
       ctx.beginPath();ctx.arc((c+.5)*scale,(r+.5)*scale,5,0,Math.PI*2);
       ctx.fillStyle='#ffda65';ctx.fill();ctx.strokeStyle='#121526';ctx.lineWidth=2;ctx.stroke();
     };
@@ -820,6 +823,14 @@ function boot() {
       if (cards.has(c.id)) cards.get(c.id).appendChild(startBtn);
       fitSel();
       showOnMap();
+      if(city?.tour){
+        sideRow.querySelector('select').hidden=!c.loop;
+        if(!c.loop){
+          sideRow.querySelector('.r').textContent='From '+c.labels[0];
+          sideRow.querySelector('.l').textContent='From '+c.labels.at(-1);
+          return;
+        }
+      }
       sideRow.querySelector('.r').textContent = t('course.right', { from: startLabel(c, 'right') }); sideRow.querySelector('.l').textContent = t('course.left', { from: startLabel(c, 'left') });
     };
     // 選んだカードは名前・数字・スタートを優先する：入りきらなければ説明（1行）を隠し、さらに数字を1行にする（重ならないように）
@@ -841,7 +852,7 @@ function boot() {
         const card = el('div', 'win course-card' + (c === sel ? ' on' : ''));
         // 選んだカードだけ、いちばん下に「スタート」。高さが足りないときは、高低図から縮める
         card.innerHTML = `<div class="name">${c.name}</div>`
-          + `<div class="stat">${t('course.stat', { level: c.level, km: RQ.units.dist(c.dist / 1000), up: RQ.units.elev(c.up), max: c.maxGrade, kind: c.loop ? t('course.loop') : t('course.oneWay') })}</div>`
+          + `<div class="stat">${t('course.stat', { level: c.level, km: RQ.units.dist(c.dist / 1000), up: RQ.units.elev(city?.tour&&side==='left'?c.down:c.up), max: c.maxGrade, kind: c.loop ? t('course.loop') : t('course.oneWay') })}</div>`
           + `<div class="how">${c.desc}</div><canvas></canvas>`;
         card.onclick = () => pickCourse(c);
         cards.set(c.id, card); row.appendChild(card);
@@ -860,7 +871,17 @@ function boot() {
         });
       }
     }
-    for (let i = 0; i < pages; i++) {
+    if(city?.tour){
+      const selector=el('select','min');
+      selector.setAttribute('aria-label','Island route');
+      for(const [i,c] of all.entries())selector.add(new Option(c.name+' · '+RQ.units.dist(c.dist/1000),i));
+      selector.value=String(page);
+      selector.onchange=()=>{
+        const i=Number(selector.value);
+        sel=all[i];showPage(i);pickCourse(sel);
+      };
+      pageRow.appendChild(selector);
+    }else for (let i = 0; i < pages; i++) {
       const b = el('button', 'min page-btn'); b.textContent = String(i + 1); b.onclick = () => showPage(i);
       pageRow.appendChild(b);
     }
@@ -871,7 +892,7 @@ function boot() {
     const foot = el('div', 'course-foot');
     // 指で押す画面（タブレット・スマホ）では「矢印を押すと」（2026-11-07。パソコンはスペースキーのまま）
     const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-    if (!inWin) foot.appendChild(el('p', 'hint', quest
+    if (!inWin) foot.appendChild(el('p', 'hint', city?.tour?'Follow the highlighted route or choose a turn at a junction.':quest
       ? t(touch ? 'course.hintQuestTouch' : 'course.hintQuest', { m: settings.minutes })
       : t(touch ? 'course.hintFreeTouch' : 'course.hintFree', { effect: settings.effect })));
     const back = el('button'); back.textContent = t('ui.back'); back.onclick = inWin ? () => o.onBack() : showSelect; foot.appendChild(back);
@@ -902,9 +923,17 @@ function boot() {
     const close = () => { if (switchBox) switchBox.remove(); switchBox = null; };
     showCourses({ host: switchBox, onBack: () => { close(); $('#pause').hidden = false; }, onPick: (id, side) => { close(); switchCourse(id, side); setPaused(false); } });
   }
+  function selectedCourse(courseId){
+    let course=courseOf(courseId);
+    if(city?.tour&&course.loop){
+      const first=net.roads[settings.tourStart]||net.roads[0];
+      course={...course,start:first.a,end:first.a,roads:course.roads.slice(first.id).concat(course.roads.slice(0,first.id))};
+    }
+    return course;
+  }
   function switchCourse(id, side) {
     if (city && (!courseOf(id) || !['right','left'].includes(side))) return;
-    const course = courseOf(id), start = RQ.roadnet.courseStart(net, course, side), plan = RQ.roadnet.coursePlan(net, course, side);
+    const course = selectedCourse(id), start = RQ.roadnet.courseStart(net, course, side), plan = RQ.roadnet.coursePlan(net, course, side);
     if (rideS) { if (!view.jump(start, plan, course.name)) return; rideS.course = course; rideS.side = side; }
     else if (world) world.jump(start, plan);
     const g = outing && outing.ghost; if (g) { g.course = course.id; g.side = side; }   // ゴーストは、替えたあとのコースと向きで
@@ -1083,17 +1112,22 @@ function boot() {
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
     if (RQ.platform.hideNote) RQ.platform.hideNote();   // 走り始めたら、つなげない案内の帯を閉じる（B10）
     hourReset();   // 空の時刻は、走り始めた時刻の分で決めた所から（tod.js の startSec）
-    let course=courseOf(courseId);
-    if(city?.tour){
-      const first=net.roads[settings.tourStart]||net.roads[0];
-      course={...course,start:first.a,end:first.a,roads:course.roads.slice(first.id).concat(course.roads.slice(0,first.id))};
+    const course=selectedCourse(courseId);
+    function followExit(exit){
+      const next=RQ.mapData.courses.find(c=>c.roads.includes(net.roads[exit.road].key));
+      const side=exit.dir>0?'right':'left';
+      const {seq,loop}=RQ.roadnet.coursePlan(net,next,side);
+      const i=seq.findIndex(leg=>leg.road===exit.road);
+      rideS.course=next;rideS.side=side;
+      outing.course=next.id;outing.ghost={course:next.id,side};
+      return {name:next.name,loop,seq:loop?seq.slice(i).concat(seq.slice(0,i)):seq.slice(i)};
     }
     const start=RQ.roadnet.courseStart(net,course,side),{ghosts,oncoming}=await pickGhosts(course,side,start,settings.minutes);
     leaveRun();
     rideS = { course, side, heroId: settings.rideHero, minutes: settings.minutes };
     rec = newRec(); photo = newPhoto('ride', course.name); rideS.mark = mark();
     outing = { parts: [], ghost: { course: course.id, side }, hero: settings.rideHero, course: course.id }; newOutingTalks();
-    swap(RQ.views.ride(screen, { net, start, plan: RQ.roadnet.coursePlan(net, course, side), ghosts, encounters: city ? null : RQ.encounters.create({ net, ghosts, oncoming, seed: (Date.now() % 2147483647) | 0 }), talkLog: city ? null : talkLog, name: course.name, heroId: rideS.heroId, goal: city?.tour && settings.fullLap!==false ? course.dist : null, minutes: rideS.minutes, effect: settings.effect / 100, mode: settings.rideMode, ergPct: settings.ergPct, dots: dotsNow() },
+    swap(RQ.views.ride(screen, { net, start, plan: RQ.roadnet.coursePlan(net, course, side), ghosts, encounters: city ? null : RQ.encounters.create({ net, ghosts, oncoming, seed: (Date.now() % 2147483647) | 0 }), talkLog: city ? null : talkLog, name: course.name, heroId: rideS.heroId, onBranch: city?.tour?followExit:null, goal: city?.tour && settings.fullLap!==false ? course.dist : null, minutes: rideS.minutes, effect: settings.effect / 100, mode: settings.rideMode, ergPct: settings.ergPct, dots: dotsNow() },
       { onEnd: r => finishRide(true, r), onErg: pct => { settings.ergPct = pct; saveJSON(SETTINGS_KEY, settings); },
         // 選んだ時間を走りきった：止めずに「これで終わる／続けて走る（A 自由に走る／B 旅に出る）」を選ぶ（2026-10-22 ユーザー判断。design.md §4.14）
         onTimeUp: city ? null : () => { const rs = rideS; if (!rs) return; rs.timeUp = true;

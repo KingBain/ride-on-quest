@@ -81,7 +81,7 @@
         mapImg.width=island.cols;mapImg.height=island.rows;
         g.fillStyle='#226481';g.fillRect(0,0,island.cols,island.rows);
         g.beginPath();
-        for(const e of roads.edges)for(const [r,c] of e.pts)g.lineTo(c+.5,r+.5);
+        for(const e of roads.edges)if(!e.kind)for(const [r,c] of e.pts)g.lineTo(c+.5,r+.5);
         g.closePath();g.fillStyle='#74895a';g.fill();
         g.strokeStyle='#cfb782';g.lineWidth=24;g.stroke();
         g.fillStyle='#436443';
@@ -129,13 +129,17 @@
       const pt = p => { const [x, y] = mapXY(p[0], p[1]); return [(x - v.x) * sc, (y - v.y) * sc]; };
       const line = (road, color, lw) => {
         g.strokeStyle = color; g.lineWidth = lw; g.lineJoin = 'round'; g.beginPath();
-        road.points.forEach((p, i) => { const [x, y] = pt(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        const stride=root.RQ.montreal?.tour?(bold?3:12):1;
+        for(let i=0;i<road.points.length-1;i+=stride){
+          const [x,y]=pt(road.points[i]);i?g.lineTo(x,y):g.moveTo(x,y);
+        }
+        g.lineTo(...pt(road.points.at(-1)));
         g.stroke();
       };
       const set = hi ? new Set(hi) : null;
       if (bold) { for (const r of net.roads) line(r, 'rgba(0,0,0,0.55)', lineW * 1.3 + 2); for (const r of net.roads) line(r, 'rgba(255,255,255,0.95)', lineW * 1.3); }
       else for (const r of net.roads) if (!set || !set.has(r.id)) line(r, set ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.6)', Math.max(1, lineW * 0.5));
-      g.shadowColor = '#000'; g.shadowBlur = 3;
+      g.shadowColor = '#000'; g.shadowBlur = root.RQ.montreal?.tour?0:3;
       // 選んだ道：黒いふちを付けた赤で、海岸の黄色い道と見分けやすく
       if (set) { for (const id of set) line(net.roads[id], '#000', lineW + 4); g.shadowBlur = 0; for (const id of set) line(net.roads[id], '#ff4a3a', lineW); }
       g.shadowBlur = 0;

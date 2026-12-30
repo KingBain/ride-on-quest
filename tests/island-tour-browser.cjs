@@ -13,7 +13,7 @@ fs.mkdirSync(out,{recursive:true});
     await p.goto(base+'/?world=montreal');
     await p.evaluate(()=>localStorage.setItem('rq.lang','en'));
     await p.fill('#pin','4567');
-    await p.getByText('Tour de l’île · 117 km').click();
+    await p.getByText('Island network · 11 routes').click();
     await p.waitForURL('**/game.html*route=island*');
     await p.locator('.free-btn').first().click();
     await p.locator('select[aria-label="Starting area"]').selectOption('15');
