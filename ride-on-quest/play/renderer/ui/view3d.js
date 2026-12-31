@@ -1272,27 +1272,32 @@
       GU.uTime.value += dt;
       hero.position.copy(here);
       hero.rotation.set(-Math.atan2(near0.y - here0.y, fl), Math.atan2(fx, fz), 0, 'YXZ');
-      rider.update(dt, speed, moving && !cad ? undefined : cad);
+      const grade = Number.isFinite(inf.grade) ? inf.grade : 0;
+      rider.update(dt, speed, moving && !cad ? undefined : cad, street ? grade : 0);
       heroShadow.position.copy(here).y += 0.12;
       heroShadow.scale.set(HERO_H * 0.46, HERO_H * 0.12, 1);
       heroShadow.material.opacity = 0.35;
       // Montréal roads use signed grade. The old overhead view cancels the rise
       // ahead on climbs, so reserve that framing for the original terrain.
-      const grade = Number.isFinite(inf.grade) ? inf.grade : 0;
       const overhead = street ? 0 : Math.max(0, Math.min(1, (Math.abs(grade) - 0.02) / 0.08)) * (1 - tunF);
       slopeCam += (overhead - slopeCam) * Math.min(1, dt * 0.35);
       root.__rq.slopeCam = slopeCam;
       const wantPos = back.add(new T.Vector3(0, (2.8 + 1.4 * alley - 1.2 * zoom + 3.0 * slopeCam * (1 - zoom)) * HS, 0)), wantLook = ahead.add(new T.Vector3(0, (1.4 + 1.2 * zoom) * HS, 0));
       wantPos.y = Math.max(wantPos.y, here.y + 2.2 * HS);
       if (street) {
-        // Emphasize gentle grades on the island loop, easing into a 6 degree
-        // limit on the mountain. The camera position still follows the ground.
-        const target = 0.105 * Math.tanh(24 * grade);
+        // Follow only part of the slope so the road rises against the horizon.
+        // Smooth the signed slope through crests and cap pitch on steep ramps.
+        const target = Math.max(-0.065, Math.min(0.065, grade * 0.45));
         roadPitch += (target - roadPitch) * (first ? 1 : -Math.expm1(-dt / 0.55));
+        const blend = (1 - zoom) * (1 - tunF);
+        // Match camera height to the same partial slope about the rider.
+        // Leave ground clearance and the battle/tunnel framing intact.
+        const behind = Math.hypot(here.x - wantPos.x, here.z - wantPos.z);
+        const height = here.y + (2.8 + 1.4 * alley - 1.2 * zoom) * HS - behind * roadPitch;
+        wantPos.y += (Math.max(here.y + 2.2 * HS, height) - wantPos.y) * blend;
         const reach = Math.hypot(wantLook.x - wantPos.x, wantLook.z - wantPos.z);
         const aim = wantPos.y - (1.4 + 1.4 * alley) * HS + reach * roadPitch;
-        // Blend back to the normal look-ahead for battles and tunnels.
-        wantLook.y += (aim - wantLook.y) * (1 - zoom) * (1 - tunF);
+        wantLook.y += (aim - wantLook.y) * blend;
       }
       if (slopeCam > 0.001) { wantLook.lerp(here, 0.65 * slopeCam * (1 - zoom)); wantLook.y = Math.min(wantLook.y, here.y + (1.4 - 0.3 * slopeCam) * HS); }   // 坂で上げたカメラは、見る先を主人公寄り・主人公の高さまでにして、主人公が画面の下から外れないように（登りは先が高い）
       if (pull > 0.001) { const hz = Math.hypot(wantPos.x - wantLook.x, wantPos.z - wantLook.z); wantPos.y += pull * (wantPos.y - wantLook.y) / Math.max(1, hz - pull); }   // 後ろへ引いたぶん高くして、見下ろす角度は引く前と同じに
