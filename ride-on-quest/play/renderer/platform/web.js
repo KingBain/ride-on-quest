@@ -147,7 +147,7 @@
       }
       anchor(image, png.name);
     }
-    return { filename, downloadFit: activity && (() => anchor(activity, filename)),
+    return { filename, activity, downloadFit: activity && (() => anchor(activity, filename)),
       shareSummary: image && shareSummary, blob: zip, name, fit: fitName, count, report: !failed.includes('report') && !!report, failed, files: files.map(f => f.name), again: () => download(zip, name) };
   }
   async function saveBundle(o) { const b = await buildBundle(o); download(b.blob, b.name); return b; }

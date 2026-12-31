@@ -183,3 +183,9 @@ body:has(> #bar.floating.quiet) .topleft { left:56px }
 #mtl-radio-open { display:inline-block; padding:12px 0; color:inherit; text-decoration:underline }
 #profile-rider:not(:empty) { display:flex; align-items:center; gap:10px; color:#ffe99c }
 #profile-rider .mt-art { width:72px; image-rendering:pixelated }
+#screen .mtl .sync-panel {
+  margin: auto; max-width: min(36em, 80vw); padding: 1em;
+  background: #14121cf2; color: #fff7dc; line-height: 1.4;
+}
+.sync-panel label { display: block; padding: .6em; cursor: pointer; }
+.sync-panel input { width: 1.2em; height: 1.2em; vertical-align: middle; }

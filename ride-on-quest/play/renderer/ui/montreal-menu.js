@@ -59,6 +59,47 @@
       menu.replaceChildren();
       menu.scrollTop = 0;
     }
+    const sync = RQ.fitnessSyncer;
+    function syncSettings() {
+      stage('mt-sync');
+      const current = sync.status();
+      const panel = element('div', 'mt-actions sync-panel');
+      panel.append(element('strong', '', 'FitnessSyncer'));
+      const note = element('div');
+      note.setAttribute('role', 'status');
+      if (current) {
+        note.textContent = current.remember
+          ? (fr ? 'Connexion mémorisée sur cet appareil.' : 'Remembered on this device.')
+          : (fr ? 'Connexion pour cet onglet.' : 'Connected for this tab.');
+        panel.append(button(fr ? 'Déconnecter' : 'Disconnect', async () => {
+          try { await sync.disconnect(); title(); }
+          catch {
+            note.textContent = fr ? 'Connexion supprimée ici. Vérifiez les autorisations dans FitnessSyncer.'
+              : 'Removed locally. Check permissions in FitnessSyncer.';
+          }
+        }));
+      } else {
+        const remember = element('input');
+        remember.type = 'checkbox';
+        const label = element('label');
+        label.append(remember, fr ? ' Mémoriser sur cet appareil personnel' : ' Remember on this personal device');
+        const login = button(fr ? 'Connecter et synchroniser' : 'Connect and sync', async () => {
+          login.disabled = true;
+          try { await sync.connect(remember.checked); }
+          catch {
+            login.disabled = false;
+            note.textContent = fr ? 'Connexion impossible. Vérifiez le stockage du navigateur.'
+              : 'Could not connect. Check browser storage.';
+          }
+        }, 'gold');
+        panel.append(label, login);
+      }
+      panel.append(element('div', '', fr
+        ? 'Une fois connecté, chaque nouvelle sortie avec un FIT est envoyée automatiquement à FitnessSyncer (parcours, puissance et fréquence cardiaque si disponible). Configurez Strava dans FitnessSyncer.'
+        : 'While connected, new rides with a FIT file automatically go to FitnessSyncer, including route, power and any heart rate data. Set up Strava separately in FitnessSyncer.'),
+        note, button(fr ? '‹ Accueil' : '‹ Title', title));
+      menu.append(panel);
+    }
     function title() {
       stage('mt-title');
       const logo = element('h1', 'mt-logo', 'VÉLO ');
@@ -68,6 +109,15 @@
         button(RQ.i18n.t('hunt.book'), badges, 'mt-book'));
       if (race) actions.append(button(RQ.i18n.t('sel.race') + ' · Canal de Lachine', race, 'mt-race'));
       if (trial) actions.append(button(RQ.i18n.t('sel.trial'), () => riders(true), 'mt-trial'));
+      if (sync) {
+        actions.append(button(sync.status() ? (fr ? 'FitnessSyncer · connecté' : 'FitnessSyncer · connected')
+          : (fr ? 'Connecter FitnessSyncer' : 'Connect FitnessSyncer'), syncSettings));
+        if (location.hash === '#fitnesssyncer-error') {
+          window.history.replaceState(null, '', location.pathname + location.search);
+          actions.append(element('div', 'sync-panel', fr ? 'Connexion annulée ou impossible. Vous pouvez rouler.'
+            : 'Connection cancelled or failed. You can still ride.'));
+        }
+      }
       menu.append(logo, element('div', 'mt-city', 'MONTRÉAL'), actions);
     }
 

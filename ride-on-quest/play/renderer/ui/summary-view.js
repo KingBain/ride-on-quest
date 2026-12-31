@@ -285,7 +285,21 @@
         msg.textContent = t(result.ok ? 'sum.saved' : result.error === 'cancelled' ? 'sum.notSaved' : 'sum.dlFailed');
       });
     }
-    return { kind: 'summary', setExports, tick() { TR.setGrade(0); }, setFit, setPhotos, setBundle, setStravaText, stravaText: () => o.stravaText };
+    async function syncRide(upload) {
+      const notice = U.el('div', 'dl-msg');
+      notice.setAttribute('role', 'status');
+      q('.dl-top').prepend(notice);
+      const fr = RQ.i18n.lang === 'fr';
+      notice.textContent = fr ? 'Envoi à FitnessSyncer…' : 'Sending to FitnessSyncer…';
+      try {
+        await upload;
+        notice.textContent = fr ? 'Sortie reçue par FitnessSyncer.' : 'Ride received by FitnessSyncer.';
+      } catch {
+        notice.textContent = fr ? 'Envoi non confirmé. Vérifiez FitnessSyncer et téléchargez le FIT.'
+          : 'Upload unconfirmed. Check FitnessSyncer and download your FIT.';
+      }
+    }
+    return { kind: 'summary', setExports, syncRide, tick() { TR.setGrade(0); }, setFit, setPhotos, setBundle, setStravaText, stravaText: () => o.stravaText };
   }
 
   root.RQ.views.summary = summaryView;
