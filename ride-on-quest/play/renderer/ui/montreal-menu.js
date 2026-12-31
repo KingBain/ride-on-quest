@@ -226,21 +226,76 @@
       const x=rand(w),y=rand(h);
       box(x,y,rand(7)+2,2,rand(2)?'#92c360':'#76aa50');
     }
-    for (let y=2;y<h;y+=5) for(let x=rand(9);x<w;x+=8) {
-      const city = !tour || Math.hypot(x-248,y-112)<50;
-      if (rand(5)> (city?3:1)) continue;
-      const a=x+rand(5);
-      if (city || !rand(7)) {
-        const height=4+rand(city?11:3);
-        box(a,y-height,6,height,'#414262'); box(a,y-height,4,height-1,'#f0ba80');
-        box(a-1,y-height,7,2,rand(2)?'#aa4252':'#714265');
-        for(let b=4;b<height;b+=3) box(a+1,y-b,2,2,'#5c5573');
-      } else {
-        box(a+2,y-3,2,4,'#503246'); box(a,y-6,6,5,'#1d5e49');
-        box(a+1,y-8,4,5,'#278152'); box(a+1,y-7,2,3,'#59a34e');
+    // Fixed 400 × 180 atlas coordinates. Leave gaps between neighbourhoods.
+    const tree = (x,y) => {
+      box(x+2,y-2,2,3,'#503246');
+      box(x,y-6,6,5,'#1d5e49');
+      box(x+1,y-8,4,5,rand(2)?'#278152':'#439647');
+      box(x+1,y-6,2,2,'#82bf54');
+    };
+    const ink='#393657', cream='#ffe4aa';
+    function house(x,y,wall,roof) {
+      box(x,y-5,7,6,ink);
+      box(x,y-4,6,4,wall);
+      box(x-1,y-6,8,2,roof);
+      box(x+1,y-3,1,1,cream);
+      box(x+4,y-3,1,3,ink);
+    }
+    for (let y=9;y<h;y+=11) for (let x=rand(12);x<w;x+=13) {
+      const a=x+rand(5), b=y+rand(4);
+      if (tour && Math.hypot((a-216)/1.35,b-88)<16) tree(a,b);
+      else if (!tour || (a>222 && a<290 && b>68 && b<126)) {
+        if (!rand(4)) house(a,b,'#cdb48c','#625074');
+      } else if (!rand(3)) {
+        house(a,b,rand(2)?'#dfa16e':'#e3cf99',rand(2)?'#ad4748':'#526589');
+      } else if (rand(3)) tree(a,b);
+    }
+    if (tour) {
+      // Downtown skyline and stepped spire.
+      for (const [x,y,height,glass] of [[211,117,12,'#829ab2'],[219,115,20,'#4784a4'],
+          [227,119,15,'#ad8493'],[235,112,11,'#6996aa']]) {
+        box(x,y-height,7,height,ink);
+        box(x,y-height,5,height-1,glass);
+        box(x+1,y-height-2,3,2,ink);
+        for (let j=3;j<height;j+=4) box(x+1,y-j,3,1,cream);
+      }
+      // Plateau row houses and Old Montréal limestone, with twin bell towers.
+      ['#ce6653','#409899','#e8ac54','#ac627a'].forEach((wall,i)=>
+        house(252+i*8,83-(i%2)*2,wall,ink));
+      for (const x of [235,243,261]) house(x,123,'#cbbda8','#67526a');
+      for (const x of [251,257]) {
+        box(x,109,4,11,ink);
+        box(x,109,3,10,'#eee0bd');
+        box(x+1,106,1,3,ink);
+        box(x+1,111,1,3,ink);
+      }
+      box(255,113,2,7,ink);
+      // East End warehouses with loading bays and striped stacks.
+      for (const [x,y] of [[295,63],[315,58],[333,46]]) {
+        box(x+8,y-14,3,9,'#ac4747');
+        box(x+8,y-12,3,2,cream);
+        box(x,y-6,13,7,ink);
+        box(x,y-5,12,5,'#ac7964');
+        for (const dx of [1,5,9]) box(x+dx,y-3,2,3,ink);
       }
     }
     g.restore();
+    if (tour) {
+      // Piers extend past the shoreline clip at Pointe-Claire and Vieux-Port.
+      for (const [x,y] of [[88,83],[256,128]]) {
+        box(x,y,3,10,'#905632');
+        box(x,y+8,11,2,'#d59552');
+        box(x+6,y+3,1,5,ink);
+        box(x+7,y+5,3,2,cream);
+      }
+      for (const [x,y] of [[74,91],[271,131],[303,108]]) {
+        box(x,y,15,2,ink);
+        box(x+2,y+2,11,1,'#d35b46');
+        box(x+3,y-3,5,3,cream);
+        box(x+4,y-5,2,2,'#d35b46');
+        box(x+9,y-2,4,2,'#e29c42');
+      }
+    }
     function trace(route, width, color) {
       g.beginPath();
       for (const line of route) { g.moveTo(...line[0]); for (const p of line) g.lineTo(...p); }
