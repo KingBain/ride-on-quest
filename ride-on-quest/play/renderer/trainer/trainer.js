@@ -71,10 +71,32 @@
     if (S.src === 'ble') updatePower();
     return S.powerScale;
   }
+  // FTMS can split measurements across packets. A speed-only packet
+  // must never extend the lifetime of an earlier power sample.
+  function sample(source, reading, now = performance.now()) {
+    if (reading.power != null) {
+      source.power = Math.max(0, reading.power);
+      source.powerAt = now;
+    }
+    if (reading.cad != null) {
+      source.cad = reading.cad;
+      source.cadAt = now;
+    }
+  }
+  function expire(source, now) {
+    if (now - source.powerAt > DATA_MS) source.power = 0;
+    if (now - source.cadAt > DATA_MS) source.cad = 0;
+  }
   function mix() {
+    const now = performance.now();
+    expire(tr, now);
+    if (pm) expire(pm, now);
     const raw = pm && pm.cad != null ? pm.cad : tr.cad;
     noCadCheck(pm ? pm.power : tr.power, raw);
-    S.cadRaw = raw; S.cad = smoothCad(raw);
+    S.cadRaw = raw;
+    // Filter jitter while pedalling, never average through a stop or restart.
+    if (raw < P.STILL_RPM) cadHist.length = 0;
+    S.cad = raw < P.STILL_RPM ? 0 : smoothCad(raw);
     updatePower();
   }
   // FTMS の Control Point に1つ書き、その返事（indication。[0x80, 命令, 結果]）を待つ（2026-11-07：アウターとインナーでパワーが変わる＝ERG が効いていない件）。
@@ -139,13 +161,11 @@
   function blogPush(row) { blog.rows.push(row); if (blog.rows.length > BLOG_MAX) blog.rows.splice(0, blog.rows.length - BLOG_MAX); }
   const blogEvent = (what, info) => blogPush([Math.round(performance.now()), 'ev', what, info == null ? '' : String(info)]);
   // 特性に聞き手を付ける。つなぎ直しで同じ特性が返っても、聞き手は1つだけ。name：記録に残す特性の名前
-  let dataAt = 0;   // トレーナー（またはパワーメーター）から最後にパワー・回転数が届いた時刻（performance.now）
   function listen(ch, fn, name = '?') {
     if (ch.__rqFn) ch.removeEventListener('characteristicvaluechanged', ch.__rqFn);
     const h = e => {
       const at = performance.now();
       try { fn(e); } catch (err) { console.warn('受け取った値を読めなかった', name, err); blogEvent('parseError', name + ' ' + err.message); }
-      if (name === 'ibd' || name === 'fec' || name === 'cpm' || name === 'pm') dataAt = at;
       try { blogPush([Math.round(at), name, hex(e.target.value), S.cad, S.power, S.cadRaw]); } catch (_) {}
     };
     ch.__rqFn = h; ch.addEventListener('characteristicvaluechanged', h);
@@ -241,9 +261,12 @@
     const has = u => svs.includes(BluetoothUUID.getService(u));
     ftmsCP = null; fecSend = null; S.canLoad = false; cpNeedControl = true; cpWait = null; cpChain = Promise.resolve();
     ctrlOkAt = 0; startSent = false; refusals = 0; refuseUntil = 0; S.loadRefused = false; trG = g; trSvs = svs; ibdN = 0; ibdAt = 0; openedAt = performance.now(); cpsTried = false;
+    Object.assign(tr, { power: 0, cad: 0, powerAt: openedAt, cadAt: openedAt });
+    cadHist.length = 0;
+    mix();
     if (has(U.FTMS)) {
       const sv = await T(g.getPrimaryService(U.FTMS), 5000, t('tr.open', { nm: 'FTMS' })), ibd = await T(sv.getCharacteristic(U.IBD), 5000, t('tr.open', { nm: 'Indoor Bike Data' }));
-      listen(ibd, e => { const r = P.parseIBD(e.target.value); if (r.speed != null) S.speed = r.speed; if (r.power != null) tr.power = Math.max(0, r.power); if (r.cad != null) tr.cad = r.cad; if (r.hr && !hrStrap) S.hr = r.hr; ibdN++; ibdAt = performance.now(); mix(); emit(); }, 'ibd');
+      listen(ibd, e => { const r = P.parseIBD(e.target.value); if (r.speed != null) S.speed = r.speed; sample(tr, r); if (r.hr && !hrStrap) S.hr = r.hr; ibdN++; ibdAt = performance.now(); mix(); emit(); }, 'ibd');
       try { await T(ibd.startNotifications(), 8000, t('tr.powerNotify')); blogEvent('ibdNotify', 'ok'); } catch (e) { blogEvent('ibdNotify', 'fail ' + e.message); throw e; }
       S.proto = 'FTMS';
       // 負荷の口（Control Point）。どこで失敗したかを残し、口さえ開ければ負荷は送ってみる（制御権は送るときに取り直す）
@@ -284,14 +307,14 @@
     } else if (has(U.TFEC)) {
       S.cal = { can: false, phase: 'idle', lo: 0, hi: 0, msg: '' };   // FE-C・Cycling Power は、ゲームの中から補正しない（メーカーのアプリで）
       const sv = await T(g.getPrimaryService(U.TFEC), 6000, t('tr.open', { nm: 'Tacx FE-C' })), rx = await T(sv.getCharacteristic(U.TFEC_RX), 6000, t('tr.fecRx'));
-      listen(rx, e => { const r = P.parseFEC(e.target.value); if (r.power != null) tr.power = r.power; if (r.cad != null) tr.cad = r.cad; mix(); emit(); }, 'fec');
+      listen(rx, e => { const r = P.parseFEC(e.target.value); sample(tr, r); mix(); emit(); }, 'fec');
       await T(rx.startNotifications(), 8000, t('tr.fecNotify')); S.proto = 'Tacx FE-C';
       if (!readOnly) try { const tx = await T(sv.getCharacteristic(U.TFEC_TX), 6000, t('tr.fecTx')); fecSend = pg => tx.writeValueWithoutResponse(P.fecFrame(pg, 5)); S.canLoad = true; } catch (e) {}
     } else if (has(U.CPS)) {
       S.cal = { can: false, phase: 'idle', lo: 0, hi: 0, msg: '' };
       const parseCPM = P.makeCPMParser(() => performance.now());
       const ch = await (await g.getPrimaryService(U.CPS)).getCharacteristic(U.CPM);
-      listen(ch, e => { const r = parseCPM(e.target.value); tr.power = Math.max(0, r.power); if (r.cad != null) tr.cad = r.cad; mix(); emit(); }, 'cpm');
+      listen(ch, e => { const r = parseCPM(e.target.value); sample(tr, r); mix(); emit(); }, 'cpm');
       await ch.startNotifications(); S.proto = 'Cycling Power';
     } else throw new Error(t('tr.noUsable', { svs: svs.join(',') }));
     if (has(U.HRS)) try {   // 心拍は無くてもよいので、返らなければあきらめる
@@ -299,7 +322,7 @@
       listen(h, e => { const hr = P.parseHRM(e.target.value); if (hr && !hrStrap) S.hr = hr; emit(); }, 'hrTrainer');
       await T(h.startNotifications(), 5000, t('tr.hrNotify'));
     } catch (e) { console.warn('心拍', e); }
-    S.src = 'ble'; S.device = dev.name || t('tr.trainer'); S.sent = null; dataAt = performance.now(); simAt = 0;
+    S.src = 'ble'; S.device = dev.name || t('tr.trainer'); S.sent = null; simAt = 0;
     cadSeen = false; noCadSince = 0; S.noCad = false; S.noCadTold = false;   // 回転数を送らないか、つなぐたびに見直す（A4）
     setConn(`✔ ${S.device} · ${S.proto}${S.canLoad ? t('tr.canLoad') : t('tr.noLoad', { note: S.loadNote ? ': ' + S.loadNote : '' })}`, 'ok');
   }
@@ -366,7 +389,8 @@
     let at = 0;
     listen(ch, e => {
       const r = parseCPM(e.target.value), now = performance.now();
-      pm = { power: Math.max(0, r.power), cad: r.cad != null ? r.cad : (pm ? pm.cad : null) };
+      if (!pm) pm = { power: 0, cad: null };
+      sample(pm, r, now);
       if (S.src === 'ble') S.pmK = P.powerMatch(S.pmK, tr.power, pm.power, at ? (now - at) / 1000 : 0);   // トレーナーとの比をならす
       at = now; if (S.src !== 'sim') mix(); emit();
     }, 'pm');
@@ -471,7 +495,7 @@
       const parseCPM = P.makeCPMParser(() => performance.now());
       const ch = await T((await T(trG.getPrimaryService(U.CPS), 5000, 'Cycling Power')).getCharacteristic(U.CPM), 5000, 'Cycling Power');
       listen(ch, e => { const r = parseCPM(e.target.value); if (ibdAt && performance.now() - ibdAt < 2000) return;   // Indoor Bike Data が来ている間は、そちらを使う
-        tr.power = Math.max(0, r.power); if (r.cad != null) tr.cad = r.cad; mix(); emit(); }, 'cpm');
+        sample(tr, r); mix(); emit(); }, 'cpm');
       await T(ch.startNotifications(), 5000, 'Cycling Power'); blogEvent('cpsFallback', 'ok');
       try { const cs = await within((await trG.getPrimaryService(U.CPS)).getCharacteristics(), 3000, 'CPS'); blogEvent('cpsChars', cs.map(c => c.uuid.slice(4, 8) + ':' + ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(k => c.properties && c.properties[k]).join('/')).join(' ')); } catch (_) {}
     } catch (e) { blogEvent('cpsFallback', 'fail ' + e.message); }
@@ -479,8 +503,12 @@
   function tick(now) {
     if (S.src === 'ble' && S.proto === 'FTMS' && !cpsTried && (!ibdAt || now - ibdAt > IBD_SILENT_MS) && openedAt && now - openedAt > IBD_SILENT_MS) { blogEvent('ibdSilent', ibdN); cpsFallback(); }   // Indoor Bike Data が届かない（NOZA V の記録）
     if (S.src === 'ble') {
-      const stale = dataAt > 0 && now - dataAt > DATA_MS;
-      if (stale) { tr.power = 0; tr.cad = 0; pm = null; mix(); }
+      const source = pm || tr;
+      const stale = now - (source.powerAt ?? openedAt) > DATA_MS;
+      const lostCadence = source.cad != null ? now - source.cadAt > DATA_MS : now - tr.cadAt > DATA_MS;
+      expire(tr, now);
+      if (pm) expire(pm, now);
+      if ((stale && S.power) || (lostCadence && S.cad)) mix();
       if (stale !== staleOn) { staleOn = stale; blogEvent(stale ? 'dataStale' : 'dataBack'); S.stale = stale; emit(); }
     } else if (staleOn) { staleOn = false; S.stale = false; }
     const idle = now - reqAt > REQ_MS;

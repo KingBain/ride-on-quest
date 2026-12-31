@@ -1863,8 +1863,7 @@ function boot() {
 
   /* ---------- 時計（50ms ごと） ---------- */
   let v = 0, last = performance.now(), practiceDist = 0;
-  // 自動の一時停止（2026-10-24 ユーザー判断）：旅・フリーライド・女王の試練の間、パワーが0のまま AUTO_PAUSE 秒たったら、時計と記録を止める
-  // （戦闘のドラム・3D の世界も止まる。記録の時刻は一時停止と同じく pauseMs でずらすので、FIT は1つのまま）。漕ぎ出したら続ける。レースは止めない
+  // Pause only after coming to rest. Keep recording zero-watt coasting.
   const AUTO_PAUSE = 2;
   let still = 0, autoPaused = false;
   let lastRideSample = -Infinity;
@@ -1900,9 +1899,8 @@ function boot() {
     v = RQ.phys.physStep(v, S.power, S.grade, RQ.ui.massKg(), real);
     if (S.power > 0) v = Math.max(v, D.TUNE.minKmh / 3.6);   // 漕いでいる間は最低 1 km/h
     if ((run || rideS || trialOn) && !(rideS && rideS.race) && !paused) {
-      // 下り坂を惰性で進んでいる間（パワー 0 でも重力で進む）は止めない。止めたら速さも 0 にする（2026-10-26 ユーザー判断：「止まっています」なのに 3 km/h と出ていた）
-      const hi = (world && world.hudInfo()) || (view && view.hudInfo && view.hudInfo()) || null, coasting = !!(hi && hi.grade < -0.01 && hi.v > 1.4);
-      still = S.power > 0 || coasting ? 0 : still + real;
+      const hi = world?.hudInfo() || view?.hudInfo?.();
+      still = RQ.phys.stoppedSeconds(still, real, S.power, hi ? hi.v : v);
       const was = autoPaused; autoPaused = still >= AUTO_PAUSE;
       if (autoPaused && !was) { v = 0; for (const o of [world, view]) if (o && o.halt) o.halt(); }
     }
