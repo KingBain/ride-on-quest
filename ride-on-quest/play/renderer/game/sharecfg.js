@@ -1,13 +1,14 @@
 (function (root) {
-  const DEFAULT_URL = '';
+  const DEFAULT_URL = 'https://velo514.bainer.ca/index.php';
   const shareCore = () => typeof module !== "undefined" && module.exports ? require("../platform/sharecore.js") : root.RQ.shareCore;
 
-  // Drop remote defaults from existing saves without touching local ride history.
+  // Seed DEFAULT_URL for new/unconfigured saves; keep explicit opt-outs (ghostApi === '').
   function migrate(settings) {
     const url = shareCore().baseUrl(settings.shareUrl);
     if (url && (url.startsWith('http:') || settings.ghostApi === url)) return false;
-    if (!settings.shareUrl && !settings.shareAuto && settings.reportMode === "local") return false;
+    if (settings.ghostApi === '' && !settings.shareUrl && !settings.shareAuto && settings.reportMode === "local") return false;
     settings.shareUrl = DEFAULT_URL;
+    settings.ghostApi = DEFAULT_URL;
     settings.shareAuto = false;
     settings.reportMode = "local";
     return true;
