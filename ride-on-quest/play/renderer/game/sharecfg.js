@@ -4,7 +4,8 @@
 
   // Drop remote defaults from existing saves without touching local ride history.
   function migrate(settings) {
-    if (settings.shareUrl && shareCore().baseUrl(settings.shareUrl)) return false;
+    const url = shareCore().baseUrl(settings.shareUrl);
+    if (url && (url.startsWith('http:') || settings.ghostApi === url)) return false;
     if (!settings.shareUrl && !settings.shareAuto && settings.reportMode === "local") return false;
     settings.shareUrl = DEFAULT_URL;
     settings.shareAuto = false;

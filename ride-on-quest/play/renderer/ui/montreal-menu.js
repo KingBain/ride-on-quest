@@ -48,7 +48,7 @@
     return hunts;
   };
 
-  RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page, badges}) {
+  RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page, badges, race}) {
     const fr = RQ.i18n.lang === 'fr';
     const {tour, net} = RQ.montreal;
     const {courses} = RQ.mapData;
@@ -66,6 +66,7 @@
       const actions = element('div', 'mt-actions');
       actions.append(button(fr ? `▶  Île de Montréal · ${courses.length} parcours` : `▶  Island network · ${courses.length} routes`, () => riders(), 'gold'),
         button(RQ.i18n.t('hunt.book'), badges, 'mt-book'));
+      if (race) actions.append(button(RQ.i18n.t('sel.race') + ' · Canal de Lachine', race, 'mt-race'));
       menu.append(logo, element('div', 'mt-city', 'MONTRÉAL'), actions);
     }
 

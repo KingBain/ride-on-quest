@@ -11,21 +11,47 @@
   const REPORT_TIMEOUT_MS = 100000;   // 月のレポートは長い手紙なので、さらに長く待つ（サーバー側は 90 秒で切る）   // 説明文は Claude が書くので、ゴーストより長く待つ（サーバー側は 20 秒で切る）
   const TIMEOUT_MS = 3000, KEEP_KEYS = 100, SEND_FIELDS = ['v', 'net', 'name', 'hero', 'course', 'side', 'sec', 'route', 'pts'];
 
-  // サーバーの URL：手元の開発用（http://localhost・127.0.0.1）だけ。それ以外は null
+  // HTTPS for deployed APIs, HTTP only on loopback.
   function baseUrl(raw) {
     try {
       const u = new URL(String(raw || '').trim());
       const local = u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname);
-      if (!local) return null;
+      if ((!local && u.protocol !== 'https:') || u.username || u.password || /[?#]/.test(u.href)) return null;
       return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
     } catch (_) { return null; }
   }
 
   // store：合言葉の置き場所 { load() → {}, save(o) }（Electron は userData のファイル、ブラウザは localStorage）
+  // Keys stay in this tab and only accompany requests to the exact verified API.
+  let connection = null;
+  async function connect(raw, key) {
+    connection = null;
+    const base = baseUrl(raw);
+    if (!base || !key) return false;
+    try {
+      const res = await root.fetch(base + '/health', {
+        headers: { 'x-ride-key': key }, redirect: 'error', credentials: 'omit',
+        signal: AbortSignal.timeout(5000)
+      });
+      const health = res.ok && await res.json();
+      if (!health.ok || !health.races) return false;
+      connection = { base, key };
+      return true;
+    } catch { return false; }
+  }
+
   function create({ store, fetch = globalThis.fetch } = {}) {
     const load = () => { try { return store.load() || {}; } catch (_) { return {}; } };
     const save = o => { try { store.save(o); } catch (_) { /* 書けなくても遊べる */ } };
-    const call = (url, init = {}, ms = TIMEOUT_MS) => fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
+    const call = (url, init = {}, ms = TIMEOUT_MS) => {
+      if (!url.startsWith('https:')) return fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
+      const endpoint = connection && url.startsWith(connection.base + '/') && url.slice(connection.base.length + 1);
+      if (!endpoint || !/^(health|ghosts|races)([?]|$)|^ghosts\/[a-f0-9]{24}$/.test(endpoint)) {
+        throw new Error('Ghost server disconnected or unsupported endpoint');
+      }
+      return fetch(url, { ...init, credentials: 'omit', redirect: 'error',
+        headers: { ...init.headers, 'x-ride-key': connection.key }, signal: AbortSignal.timeout(ms) });
+    };
 
     // 上げる → { id } | null
     async function upload(rawUrl, ghost) {
@@ -131,7 +157,7 @@
     return { upload, fetchGhosts, fetchRaces, revokeAll, writeStory, writeReport, ridesUpload, ridesFetch, ridesDelete, ownIds: rawUrl => { const b = baseUrl(rawUrl); return b ? Object.keys(load()[b] || {}) : []; } };
   }
 
-  const api = { create, baseUrl, SEND_FIELDS, TIMEOUT_MS, STORY_TIMEOUT_MS, REPORT_TIMEOUT_MS };
+  const api = { connect, create, baseUrl, SEND_FIELDS, TIMEOUT_MS, STORY_TIMEOUT_MS, REPORT_TIMEOUT_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.RQ = root.RQ || {}).shareCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

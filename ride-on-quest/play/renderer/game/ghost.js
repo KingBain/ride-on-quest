@@ -27,7 +27,7 @@
         // 前の道の終わり：道の端（長さ）は、端の近く（END_NEAR m 以内）まで来ていたときだけ。入ったばかりで引き返した（分かれ道を越えて 1 秒以内に戻った）ときは、
         // いまの位置（2026-11-11 見直し A6(b)：端と書いていたので、0.5 秒で道 1 本ぶん進んだことになり、共有サーバーが「速すぎる動き」（422）で断った）
         if (!first && last) { const lenL = net.roads[last.rd].len, tb = Math.max(0, t - 0.5), lt = travel(last.rd, last.rs, last.rdir); pts.push([tb, route.length - 1, +(uturn || lenL - lt > END_NEAR ? lt : lenL).toFixed(1)]); }
-        route.push([net.roads[smp.rd].name, smp.rdir]); cur = key;
+        route.push([net.roads[smp.rd].key ?? net.roads[smp.rd].name, smp.rdir]); cur = key;
         pts.push([first ? t : Math.max(0, t - 0.5), route.length - 1, first || uturn ? +travel(smp.rd, smp.rs, smp.rdir).toFixed(1) : 0]);   // 次の道の始まり
       } else if (t % STEP === 0) pts.push([t, route.length - 1, +travel(smp.rd, smp.rs, smp.rdir).toFixed(1)]);
       last = smp; sec = t;
@@ -45,9 +45,9 @@
 
   // サーバーから取ってきたゴースト（ほかの人の記録。docs/impl-ghost-share.md）を、使える形にする。使えなければ null。
   // 受け取ったものは信用しない：形と道の網の版を確かめ直し、名前は8文字までに切り、決まった項目だけ写し、kind は 'imported' にする
-  const HEROES = ['warrior', 'wizard', 'monk', 'priest', 'valkyrie', 'elf', 'samurai', 'mercenary'];
+  const HEROES = ['uni', 'single', 'office', 'cargo', 'warrior', 'wizard', 'monk', 'priest', 'valkyrie', 'elf', 'samurai', 'mercenary'];
   function fromServer(net, g) {
-    if (!valid(net, g) || g.pts.length > 8000 || g.route.length > 600 || !HEROES.includes(g.hero)) return null;
+    if (!Array.isArray(g?.route) || !g.route.every(Array.isArray) || !Array.isArray(g.pts) || !g.pts.every(p => Array.isArray(p) && Number.isInteger(p[1])) || !valid(net, g) || g.pts.length > 8000 || g.route.length > 600 || !HEROES.includes(g.hero)) return null;
     if (!g.pts.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) || !g.route.every(r => Array.isArray(r) && (r[1] === 1 || r[1] === -1))) return null;
     const name = [...String(g.name == null ? '' : g.name).normalize('NFKC').replace(/[\u0000-\u001f<>]/g, '').trim()].slice(0, 8).join('') || '旅人';
     return { v: VERSION, net: g.net, id: `x${String(g.id || '').slice(0, 24)}`, name, hero: g.hero, kind: 'imported', course: typeof g.course === 'string' ? g.course.slice(0, 24) : null,

@@ -130,6 +130,19 @@ function boot() {
     $('#player-name-note').hidden = !bad; if (bad) $('#player-name-note').textContent = t('set.nameBad.' + c.code, { n: RQ.nameCheck.MAX }); return c; };
   const nameNow = () => { const v = $('#player-name').value; if (v.trim() === '') return ''; const c = RQ.nameCheck.check(v); return c.ok ? c.name : (RQ.nameCheck.check(settings.playerName).ok ? settings.playerName : ''); };
   $('#player-name').addEventListener('input', nameNote); nameNote();
+  $('#ride-connect').onclick = async () => {
+    const btn = $('#ride-connect'), field = $('#ride-key'), url = $('#share-url');
+    btn.disabled = url.disabled = true;
+    saveSettings();
+    const pending = RQ.shareCore.connect(settings.shareUrl, field.value.trim());
+    field.value = '';
+    $('#ride-status').textContent = await pending ? t('set.connected') : t('set.failed');
+    btn.disabled = url.disabled = false;
+  };
+  $('#share-url').addEventListener('input', () => {
+    RQ.shareCore.connect('', '');
+    $('#ride-status').textContent = '';
+  });
   $('#share-url').value = settings.shareUrl; $('#share-auto').checked = settings.shareAuto !== false;
   $('#effect').value = settings.effect; $('#effect-v').textContent = settings.effect + ' %';
   $('#erg-on').checked = settings.ergOn !== false;
@@ -144,7 +157,7 @@ function boot() {
     if (settings[k] && !D.HERO_PLAY.includes(settings[k])) settings[k] = D.HERO_PLAY[0];
   }
   function saveSettings() {
-    Object.assign(settings, { ftp: +$('#ftp').value, hrMax: +$('#hr-max').value || 185, difficulty: $('#difficulty').value, weekGoal: $('#week-goal').value, gfx: $('#gfx').value, photos: $('#photos').checked, effect: +$('#effect').value, dots: +$('#dots').value, playerName: nameNow(), shareUrl: RQ.shareCore.baseUrl($('#share-url').value) || '', shareAuto: $('#share-auto').checked, reportMode: $('#report-mode').value === 'server' ? 'server' : 'local',
+    Object.assign(settings, { ftp: +$('#ftp').value, hrMax: +$('#hr-max').value || 185, difficulty: $('#difficulty').value, weekGoal: $('#week-goal').value, gfx: $('#gfx').value, photos: $('#photos').checked, effect: +$('#effect').value, dots: +$('#dots').value, playerName: nameNow(), ghostApi: RQ.shareCore.baseUrl($('#share-url').value) || '', shareUrl: RQ.shareCore.baseUrl($('#share-url').value) || '', shareAuto: $('#share-auto').checked, reportMode: $('#report-mode').value === 'server' ? 'server' : 'local',
       bgmVol: +$('#bgm-vol').value, sfxVol: +$('#sfx-vol').value, bgmOn: $('#bgm-on').checked, sfxOn: $('#sfx-on').checked, sfxType: $('#sfx-type').checked, sfxCue: $('#sfx-cue').checked, ergOn: $('#erg-on').checked });
     if (city) city.applySettings(settings);
     saveJSON(SETTINGS_KEY, settings);
@@ -872,7 +885,7 @@ function boot() {
   // o.host：走っている途中にコースを替える窓（openCourseSwitch）。画面は替えず、host に同じカード・回り方・ページを出し、o.onPick(courseId, side)・o.onBack()
   function cityMenu(host, page, options = {}) {
     RQ.montrealMenu({
-      host, page, settings, minutes: minutesRow, badges: showBadges,
+      host, page, settings, minutes: minutesRow, badges: showBadges, race: city.tour ? showRace : null,
       save: () => saveJSON(SETTINGS_KEY, settings),
       back: options.onBack,
       start: options.onPick || ((id, side) => askTrainer(() => startRide(id, side)))
@@ -1063,16 +1076,17 @@ function boot() {
         return (Array.isArray(list) ? list : []).map(g => RQ.ghost.fromServer(net, g)).filter(g => g && g.side === dir);
       } catch (_) { return []; }
     };
+    if (city) return { same: await one(side), opp: [] };
     const [same, opp] = await Promise.all([one(side), one(side === 'left' ? 'right' : 'left')]);
     return { same, opp };
   }
   // → { ghosts（一緒に走る記録）, oncoming（反対向きの共有の記録。encounters.create に渡す） }
   async function pickGhosts(course, side, start, minutes) {
-    if (city) return {ghosts:null,oncoming:[]};
+
     let self = [];
     try { if (RQ.platform.listGhosts) self = await RQ.platform.listGhosts(net.version); } catch (_) { self = []; }
     const { same, opp } = await fetchImported(course, side);
-    try { return { ghosts: RQ.travellers.pickGhosts({ net, course, side, start, self, imported: same, seed: (Date.now() % 2147483647) | 0, sec: minutes * 60 + 300, dummies: false }), oncoming: opp }; }
+    try { return { ghosts: RQ.travellers.pickGhosts({ net, course, side, start, self: self.filter(g => !g.race && g.side === side), imported: same, seed: (Date.now() % 2147483647) | 0, sec: minutes * 60 + 300, dummies: false }), oncoming: opp }; }
     catch (e) { console.warn('ゴーストを作れなかった', e); return { ghosts: [], oncoming: [] }; }
   }
   // 終わったとき、自分の走りをゴーストとして保存する（コースを選んだ旅・フリーライドだけ。試練は保存しない）
@@ -1093,20 +1107,20 @@ function boot() {
   const newOutingTalks = () => { talkLog.seen = []; };
   const saveTalkLog = () => saveJSON(TALKLOG_KEY, { recent: talkLog.recent, chars: talkLog.chars, story: talkLog.story });
   let talkSaveT = 10;
-  const RACES_KEY = 'rq.races';   // { 周回数: { best（最短タイム）, last（前回のタイム） } }
+  const RACES_KEY = city ? 'rq.races.canal' : 'rq.races';   // { 周回数: { best（最短タイム）, last（前回のタイム） } }
   const raceStat = laps => (loadJSON(RACES_KEY, {})[laps]) || {};
   const ordinal = I18N.ordinal;
   const dateStr = () => new Date().toLocaleDateString(I18N.lang === 'fr' ? 'fr-CA' : 'en-CA');   // まとめの日付（言語に合わせる）
-  const raceCourse = () => courseOf(RQ.race.RACE.courseId);
+  const raceCourse = () => courseOf(city ? 'canal' : RQ.race.RACE.courseId);
   function showRace() {
-    if (city) return;
-    const RC = RQ.race, course = raceCourse(), laps = RC.RACE.laps, st = raceStat(laps);
+    if (city && !city.tour) return;
+    const RC = RQ.race, course = raceCourse(), laps = city ? 1 : RC.RACE.laps, st = raceStat(laps);
     swap(null); endWorld(); U.setBg('islandMap');
     screen.innerHTML = '';
     const wrap = el('div', 'select courses');
     wrap.appendChild(el('h2', null, t('race.title', { course: course.name, laps })));
     const info = el('div', 'race-info');
-    info.innerHTML = t('race.info', { km: RQ.units.dist(course.dist * laps / 1000), lap: RQ.units.dist(course.dist / 1000), up: RQ.units.elev(course.up) }) + '<br>'
+    info.innerHTML = t(city ? 'race.point' : 'race.info', { km: RQ.units.dist(course.dist * laps / 1000), lap: RQ.units.dist(course.dist / 1000), up: RQ.units.elev(course.up) }) + '<br>'
       + t('race.info2', { n: RC.RACE.opponents }) + '<br>'
       + (st.best ? t('race.best', { best: RC.mmss(st.best), last: RC.mmss(st.last) }) : t('race.never'));
     wrap.appendChild(info);
@@ -1117,9 +1131,9 @@ function boot() {
       b.onclick = () => { settings.rideHero = id; saveJSON(SETTINGS_KEY, settings); hrow.querySelectorAll('button.who').forEach(x => x.classList.toggle('on', x === b)); };
       hrow.appendChild(b);
     }
-    wrap.appendChild(hrow);
+    if (!city) wrap.appendChild(hrow);
     const foot = el('div', 'course-foot');
-    const go = el('button', 'go-btn'); go.textContent = t('course.start'); go.onclick = () => { go.disabled = true; info.textContent = t('race.gathering'); startRace(); };
+    const go = el('button', 'go-btn'); go.textContent = t('course.start'); go.onclick = () => { askTrainer(() => { go.disabled = true; info.textContent = t('race.gathering'); startRace(); }); };
     const back = el('button'); back.textContent = t('ui.back'); back.onclick = showSelect;
     foot.appendChild(go); foot.appendChild(back);
     wrap.appendChild(foot);
@@ -1135,9 +1149,9 @@ function boot() {
     } catch (_) { return []; }
   }
   async function startRace() {
-    if (city) return;
+    if (city && !city.tour) return;
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
-    const RC = RQ.race, course = raceCourse(), laps = RC.RACE.laps, su = RC.setup(net, course, laps), st = raceStat(laps);
+    const RC = RQ.race, course = raceCourse(), laps = city ? 1 : RC.RACE.laps, su = RC.setup(net, course, laps), st = raceStat(laps);
     const mass = RQ.ui.massKg();
     const mineTime = st.last || RC.estimateTime(net, course, U.ftp(), laps, mass);   // 自分のタイム：前回、無ければ FTP からの見込み
     let own = [];
@@ -1152,7 +1166,7 @@ function boot() {
     rideS = { race: { course, laps, su, field, hero: settings.rideHero, mineTime }, course, side: 'right', heroId: settings.rideHero, minutes: 180 };
     rec = newRec(); hourReset();
     swap(RQ.views.ride(screen, { net, name: course.name, heroId: rideS.heroId, effect: settings.effect / 100, mode: 'grade', dots: dotsNow(),
-      race: { su, ghosts: field, laps, countdown: RC.RACE.countdown } },
+      cyclist: city ? settings.cyclist : null, race: { su, ghosts: field, laps, countdown: RC.RACE.countdown } },
       { onGo: () => { rec = newRec(); photo = newPhoto('race', t('race.photo', { course: course.name })); }, onEnd: r => finishRace(true, r) }));
   }
   function finishRace(done, r) {
@@ -1179,7 +1193,7 @@ function boot() {
     const stats = loadJSON(RACES_KEY, {}); stats[laps] = { best: newBest ? time : st.best, last: time }; saveJSON(RACES_KEY, stats);
     // 自分のレースの記録：ローカルに残し、次の相手になる。共有が有効なら上げる（ほかの人の相手になる）
     try {
-      const g = RC.raceGhost(net, rc.samples, time, laps, { name: playerName(), hero: rs.heroId });
+      const g = RC.raceGhost(net, rc.samples, time, laps, { name: playerName(), hero: rs.heroId, course: course.id });
       window.__rq.lastGhost = g;
       if (RQ.platform.saveGhost) RQ.platform.saveGhost(g).catch(() => {});
       if (settings.shareUrl && settings.shareAuto !== false && RQ.platform.shareUpload) RQ.platform.shareUpload({ url: settings.shareUrl, ghost: g }).catch(() => {});

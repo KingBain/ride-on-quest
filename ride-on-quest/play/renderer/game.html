@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; connect-src 'self' http://localhost:* http://127.0.0.1:*">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*">
 <title>Vélo 514</title>
 <meta name="theme-color" content="#14121c">
 <link rel="manifest" href="../../manifest.json">
@@ -52,7 +52,10 @@
     <label><span data-i18n="set.name">Nom affiché au-dessus de votre fantôme</span> <input id="player-name" type="text" maxlength="8" placeholder="Voyageur" data-i18n-ph="set.namePh" size="10"></label>
     <p id="player-name-note" class="hint warn" hidden></p>
     <h2 data-i18n="set.share">Partage de fantômes</h2>
-    <label><span data-i18n="set.shareUrl">URL du serveur local (HTTP sur localhost ou 127.0.0.1)</span> <input id="share-url" type="text" placeholder="Laisser vide pour désactiver le partage" data-i18n-ph="set.shareUrlPh" size="34" spellcheck="false"></label>
+    <label><span data-i18n="set.shareUrl">URL de l’API fantômes (HTTPS ou développement local)</span> <input id="share-url" type="text" placeholder="Laisser vide pour désactiver le partage" data-i18n-ph="set.shareUrlPh" size="34" spellcheck="false"></label>
+    <label><span data-i18n="set.rideKey">Clé de groupe (cet onglet)</span> <input id="ride-key" type="password" autocomplete="off" size="24"></label>
+    <button type="button" id="ride-connect" data-i18n="set.connect">Connexion</button>
+    <output id="ride-status" aria-live="polite"></output>
     <label><input id="share-auto" type="checkbox"> <span data-i18n="set.shareAuto">Envoyer automatiquement après chaque sortie</span></label>
     <p data-i18n="set.shareHint" class="hint">Les autres personnes sur ce serveur voient votre nom, votre personnage, le parcours et vos positions sur la route. Le partage de fantômes n’envoie jamais la puissance ni la fréquence cardiaque. Ces données servent uniquement au récit Strava et au bilan mensuel. Le serveur ne les conserve pas pour le récit ni pour l’option A du bilan. Avec l’option B, il conserve un résumé de chaque sortie. Si l’URL est vide, rien n’est envoyé.</p>
     <button data-i18n="set.shareRevoke" id="share-revoke">Retirer tous mes envois</button> <span id="share-note" class="hint"></span>
