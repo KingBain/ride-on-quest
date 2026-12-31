@@ -85,13 +85,43 @@
         label.append(remember, fr ? ' Mémoriser sur cet appareil personnel' : ' Remember on this personal device');
         const login = button(fr ? 'Connecter et synchroniser' : 'Connect and sync', async () => {
           login.disabled = true;
-          try { await sync.connect(remember.checked); }
+          try {
+            const url = await sync.connect(remember.checked);
+            if (!url) return;
+            const link = element('a', '', fr ? '1. Autoriser dans FitnessSyncer ↗' : '1. Authorize in FitnessSyncer ↗');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            const instructions = element('label', '', fr
+              ? '2. Copiez l’adresse complète de personal.fitnesssyncer.com après autorisation. Revenez ici et collez-la ci-dessous. Gardez cette adresse privée.'
+              : '2. After approval, copy the full personal.fitnesssyncer.com address. Return here and paste it below. Keep this address private.');
+            const field = element('input', 'sync-return');
+            field.type = 'password';
+            field.autocomplete = 'off';
+            field.placeholder = 'https://personal.fitnesssyncer.com/?…';
+            instructions.append(field);
+            const finish = button(fr ? '3. Terminer la connexion' : '3. Finish connecting', async () => {
+              const value = field.value.trim();
+              field.value = '';
+              finish.disabled = true;
+              try { await sync.finishPersonal(value); title(); }
+              catch {
+                note.textContent = fr ? 'Connexion impossible. Recommencez depuis l’accueil.'
+                  : 'Connection failed. Start again from the title screen.';
+              }
+            }, 'gold');
+            label.remove();
+            login.replaceWith(link, instructions, finish);
+          }
           catch {
             login.disabled = false;
             note.textContent = fr ? 'Connexion impossible. Vérifiez le stockage du navigateur.'
               : 'Could not connect. Check browser storage.';
           }
         }, 'gold');
+        if (sync.finishPersonal) panel.append(element('div', '', fr
+          ? 'Essai personnel réservé au propriétaire du compte FitnessSyncer. Autorisation dans un autre onglet.'
+          : 'Personal test for the FitnessSyncer application owner only. Authorization opens in another tab.'));
         panel.append(label, login);
       }
       panel.append(element('div', '', fr

@@ -189,3 +189,9 @@ body:has(> #bar.floating.quiet) .topleft { left:56px }
 }
 .sync-panel label { display: block; padding: .6em; cursor: pointer; }
 .sync-panel input { width: 1.2em; height: 1.2em; vertical-align: middle; }
+
+.sync-panel a { color: #ffce48; padding: .7em; }
+.sync-panel input.sync-return {
+  display: block; width: 100%; box-sizing: border-box; margin-top: .6em;
+  height: 44px; font-size: 16px; padding: .5em;
+}

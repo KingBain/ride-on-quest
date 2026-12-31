@@ -1,6 +1,12 @@
 # Optional FitnessSyncer uploads
 
-The web build hides login until configured. No API subscription or account is created by deploying this code.
+The normal title menu exposes a personal test after the existing PIN screen. The PIN is a convenience gate. Only the owner of this personal FitnessSyncer registration should authorize it.
+
+Choose Connect FitnessSyncer, optionally select Remember, then Connect and sync. Open the authorization link, approve and copy the entire resulting personal.fitnesssyncer.com URL from the address bar. Paste it into the original game tab within ten minutes and finish connecting. Treat that URL as private and clear it from clipboard history. The game checks the exact return address and one-time state before exchanging the code. Browser CORS support remains unverified.
+
+## Moving to a multi-user registration
+
+Set personalRedirect to an empty string when replacing the personal client ID with an approved multi-user ID. No API subscription or account is created by deploying this code.
 
 1. Contact FitnessSyncer through https://www.fitnesssyncer.com/developers for a multi-user public client. Confirm pricing, browser redirect support and CORS for the token, revoke and Notebook upload endpoints (including the Authorization header). Use a personal client only for private testing.
 2. Register the exact HTTPS callback. For the current Pages site use `https://kingbain.github.io/ride-on-quest/play/renderer/fitnesssyncer.html`. For another host use its equivalent path. Ask for `notebook_activity_write` only. This grants activity editing and deletion as well as creation. The game only uploads.

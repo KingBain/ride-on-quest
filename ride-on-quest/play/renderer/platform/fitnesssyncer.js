@@ -1,6 +1,8 @@
 // Register a public PKCE client for this deployment. Never add a client secret.
 (() => {
-  const clientId = '';
+  const clientId = 'B8F55CA73C464C1F817517E63813A846';
+  // Clear this override when switching to a registered multi-user callback.
+  const personalRedirect = 'https://personal.fitnesssyncer.com/';
   const callback = new URL('fitnesssyncer.html', location.href).href;
   const issuer = 'https://www.fitnesssyncer.com';
   const api = 'https://api.fitnesssyncer.com/api/';
@@ -26,10 +28,12 @@
     const verifier = random(), state = random();
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
     sessionStorage.setItem(pending, JSON.stringify({ verifier, state, remember, time: Date.now() }));
-    const params = new URLSearchParams({ client_id: clientId, redirect_uri: callback,
+    const params = new URLSearchParams({ client_id: clientId, redirect_uri: personalRedirect || callback,
       response_type: 'code', scope, state, code_challenge: encode(new Uint8Array(digest)),
       code_challenge_method: 'S256' });
-    location.assign(issuer + '/api/oauth/authorize?' + params);
+    const url = issuer + '/api/oauth/authorize?' + params;
+    if (personalRedirect) return url;
+    location.assign(url);
   }
 
   async function post(path, body, headers = {}) {
@@ -40,7 +44,7 @@
   }
 
   async function exchange(grant, remember, id) {
-    const body = new URLSearchParams({ client_id: clientId, redirect_uri: callback, ...grant });
+    const body = new URLSearchParams({ client_id: clientId, redirect_uri: personalRedirect || callback, ...grant });
     const data = await (await post('oauth/access_token', body)).json();
     if (!data.access_token || !data.refresh_token || (data.scope && !data.scope.split(' ').includes(scope))) {
       throw Error('Activity permission required');
@@ -51,9 +55,11 @@
     return entry;
   }
 
-  async function finish() {
-    const params = new URLSearchParams(location.search);
-    history.replaceState(null, '', callback);
+  async function finish(returnUrl) {
+    const url = new URL(returnUrl);
+    const params = new URLSearchParams(url.search);
+    url.search = '';
+    if (url.href !== (personalRedirect || callback)) throw Error('Unexpected return URL');
     const request = JSON.parse(sessionStorage.getItem(pending));
     sessionStorage.removeItem(pending);
     const code = params.get('code');
@@ -92,9 +98,11 @@
 
   if (location.pathname.endsWith('/fitnesssyncer.html')) {
     const back = new URL('game.html', callback);
-    finish().catch(() => { back.hash = 'fitnesssyncer-error'; }).finally(() => location.replace(back.href));
+    const returnUrl = location.href;
+    history.replaceState(null, '', callback);
+    finish(returnUrl).catch(() => { back.hash = 'fitnesssyncer-error'; }).finally(() => location.replace(back.href));
   } else if (window.RQ?.platform?.kind === 'web' && enabled) {
-    RQ.fitnessSyncer = { connect, disconnect, upload, status() {
+    RQ.fitnessSyncer = { connect, disconnect, upload, finishPersonal: personalRedirect ? finish : null, status() {
       const current = account();
       return current && { id: current.id, remember: current.remember };
     } };
