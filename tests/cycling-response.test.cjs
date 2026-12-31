@@ -77,3 +77,30 @@ test('FTMS stop, restart, scaling and partial packet timeouts', async () => {
   trainer.tick(now);
   assert.equal(s.power, 0);
 });
+
+test('flat coast from 30 km/h stops in 35–45 seconds before auto-pause', () => {
+  for (const dt of [.05, .5]) {
+    let v = 30 / 3.6, ticks = 0;
+    while (v > 0 && ticks * dt < 46) {
+      v = physStep(v, 0, 0, 85, dt);
+      ticks++;
+    }
+    assert.equal(v, 0);
+    assert.ok(ticks * dt >= 35 && ticks * dt <= 45);
+  }
+});
+
+test('extra deceleration ramps up below 20 km/h and releases on the first powered step', () => {
+  const extra = (kmh, power = 0) => {
+    const v = kmh / 3.6;
+    const natural = (power * .97 / v - .216 * v * v) / 85 - .005 * 9.81;
+    return natural - (physStep(v, power, 0, 85, .05) - v) / .05;
+  };
+  for (const speed of [30, 20]) assert.ok(Math.abs(extra(speed)) < 1e-10);
+  assert.ok(extra(15) > 0 && extra(10) > extra(15) && extra(5) > extra(10));
+  assert.ok(Math.abs(extra(5, 100)) < 1e-10);
+});
+
+test('even a shallow 1% descent can accelerate a slow coasting rider', () => {
+  assert.ok(physStep(1, 0, -.01, 85, 1) > 1);
+});
