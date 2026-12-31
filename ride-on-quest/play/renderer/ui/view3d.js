@@ -1340,6 +1340,8 @@
     }
     function dispose() {
       gone = true; ro.disconnect();
+      for (const parts of packGeometry.values()) parts.forEach(g => g.dispose());
+      packGeometry.clear();
       if (street) street.dispose();
       // 材質は配列のこともある（面ごとに違う材質の箱。features-view.js の城下町）。配列の .map は Array の関数なので、1つずつ片付ける
       const free = m => { if (!m) return; if (m.map && m.map.isTexture) m.map.dispose(); m.dispose(); };
@@ -1358,55 +1360,102 @@
       // 四角ぜんぶの深さを書くので、あとから描く主人公（renderOrder 4）の頭が札のうしろで深さに負けて抜けた。坂でカメラを上げると、札が主人公の頭に重なりやすい）
       const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: true, depthWrite: false, fog: false })); sp.userData.ar = w / cv.height; scene.add(sp); return sp;
     }
-    // ゴーストが主人公に重なって見失わないように（2026-10-22 ユーザー判断）：主人公の近く（前後左右 8〜14 m）・カメラと主人公の間（カメラから 6〜12 m）のゴーストは半透明（30〜40%）にして、名前の札も薄くする。
-    // opt.spread（秒）：レースのスタート。9人が1か所に重ならないよう、道幅の中で横に少しずつずらして並べ、その秒数かけて左側通行の位置へ戻す（見た目だけ。タイムと順位は変えない）
+    // Geometry belongs to the scene. Each replay has its own joints and opacity.
+    const packGeometry = new Map();
+    function packRider(g, slot) {
+      const id = cyclists.resolve(g.hero).id;
+      if (!packGeometry.has(id)) packGeometry.set(id, []);
+      const model = cyclists.create(T, id, packGeometry.get(id));
+      model.group.scale.copy(hero.scale);
+      model.group.name = 'race-' + id;
+      model.material.color.set([0xffffff, 0xffdacf, 0xcdeaff][slot % 3]);
+      scene.add(model.group);
+      return model;
+    }
+    function poseReplay(o, hd, elapsed, distance) {
+      const rot = o.sp.rotation;
+      const speed = hd ? Math.hypot(...hd) / 1.5 : 0;
+      const yaw = speed ? Math.atan2(hd[0], -hd[1]) : rot.y;
+      const delta = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y));
+      const k = o.clock == null ? 1 : Math.min(1, elapsed * 9);
+      const lean = elapsed >= .5 ? 0 : Math.max(-.18, Math.min(.18, -delta * speed * .12));
+      const {x,z} = o.sp.position;
+      const slope = groundY(x + Math.sin(yaw), z + Math.cos(yaw)) - groundY(x,z);
+      rot.set(-Math.atan(slope), rot.y + delta * k, rot.z + (lean - rot.z) * k, 'YXZ');
+      // Keep distant riders in 3D but update their joints less often.
+      o.pending += elapsed;
+      if (distance < 40 || o.pending >= .125) {
+        o.model.update(o.pending, speed);
+        o.pending = 0;
+      }
+    }
     const ramp = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
     function updateGhosts(list, t, opt = {}) {
-      const nSlot = list.length;
+      const lanes = [-1.4, -.45, 1.55, -1.05, .1, 1.3, -1.65, -.7, .35];
       list.forEach((g, gi) => {
         let o = ghostObj.get(g.id);
         const on = g.show && zoomTo < 0.5;
         if (!on) { if (o) { o.sp.visible = false; o.tag.visible = false; if (o.glow) o.glow.visible = false; } return; }
         if (!o) {
-          const look = cyclists.resolve(g.hero).sprite;
-          const sp = billboard(look, [['front', 0]], HERO_H, true);
-          sp.material.depthWrite = false; sp.renderOrder = 2;
+          const model = opt.race || g.kind === 'self' ? packRider(g, gi) : null;
+          const sp = model ? model.group : billboard(cyclists.resolve(g.hero).sprite, [['front', 0]], HERO_H, true);
+          if (!model) { sp.material.depthWrite = false; sp.renderOrder = 2; }
           const tag = nameTag(g.name); tag.renderOrder = 3;
-          o = {sp, tag}; ghostObj.set(g.id, o);
+          o = {sp, tag, model, pending: 0}; ghostObj.set(g.id, o);
         }
         const now = performance.now() / 1000, dtr = o.at != null ? Math.min(0.5, now - o.at) : 1; o.at = now;
         const lv = g.hd ? laneVec(g.hd[0], -g.hd[1]) : null;   // 左側通行：進む向き（東・北 → x・z）の左へ。向きが分からない間は前のまま
         let want = lv;
-        if (lv && opt.spread && t < opt.spread) {   // レースのスタート：道幅 3 m の中に、横に少しずつずらして並べる（左が＋）
-          const w = 1 - t / opt.spread, x = (((gi * 4) % nSlot) + 0.5) / nSlot - 0.5, k = x * 3.0 / LANE;
-          want = [lv[0] * (1 - w) + lv[0] * k * w, lv[1] * (1 - w) + lv[1] * k * w];
+        if (lv && opt.race) {
+          const k = lanes[gi % lanes.length] / LANE;
+          // Fan out in three rows during countdown, then settle onto replay positions.
+          const row = Math.floor(gi / 3) * 2.6 * (1 - ramp(t, 0, 8)) / LANE;
+          want = [lv[0] * k - lv[1] * row, lv[1] * k + lv[0] * row];
         }
         if (g.pacer && lv) { const k = 1 + (g.side || 0) / LANE; want = [-lv[0] * k, -lv[1] * k]; }   // 試練のペースメーカーは、主人公（左側通行の位置）の右側を走る。去る人は、さらに道の外（右）へよける
         o.off = follow(o.off, want, Math.min(1, dtr * 4));
         const p = lane(at3(g.lat, g.lon), o.off || [0, 0]); if (g.road != null) p.y += liftS(g.road, g.s);
         o.sp.position.copy(p);
-        if (!street) o.sp.position.y += 0.6 * HS;
+        if (!o.model && !street) o.sp.position.y += 0.6 * HS;
         if (!light) { if (!o.glow) o.glow = makeGlow(); const dc = camera.position.distanceTo(o.sp.position); placeGlow(o.glow, p.x, p.y - 0.2 * HS, p.z, 5.5 * HS, dc > 70 ? 0 : (g.pacer ? 0.5 * g.alpha : 0.4) * glowK * (1 - Math.max(0, (dc - 45) / 25))); }
         const dh = Math.hypot(p.x - heroAt.x, p.z - heroAt.z), near = Math.min(ramp(dh, 8, 14), ramp(camera.position.distanceTo(o.sp.position), 6, 12));   // 主人公・カメラに近いほど薄く
         const dcam = camera.position.distanceTo(o.sp.position);
-        if (g.pacer) { o.sp.material.opacity = 0.9 * g.alpha; o.tag.material.opacity = 0.85 * g.alpha; }   // ペースメーカーは薄くしすぎない（横に並ぶので、近くても薄くしない。主人公より手前には描かない）。去る人は薄れる
+        let opacity;
+        if (o.model) {
+          const dt = o.clock == null ? 0 : Math.min(.5, Math.max(0, t - o.clock));
+          poseReplay(o, g.hd, dt, dcam);
+          o.clock = t;
+        }
+        if (g.pacer) { opacity = 0.9 * g.alpha; o.tag.material.opacity = 0.85 * g.alpha; }   // ペースメーカーは薄くしすぎない（横に並ぶので、近くても薄くしない。主人公より手前には描かない）。去る人は薄れる
         else {   // 旅のゴースト・旅人はふだん不透明。カメラと主人公のあいだに入って主人公を隠すときだけ半透明（2026-10-28 ユーザー判断。前は全員 35〜70% の半透明。ghost.js の blockK）
-          const mid = new T.Vector3(0, 0.5 * HERO_H + 0.6 * HS, 0), bk = hero.visible ? root.RQ.ghost.blockK(camera.position, heroAt.clone().add(mid), p.clone().add(mid), { hw: 0.25 * HERO_H, hh: 0.5 * HERO_H }) : 0;
+          const mid = new T.Vector3(0, 0.5 * HERO_H + (o.model ? 0 : 0.6 * HS), 0), bk = hero.visible ? root.RQ.ghost.blockK(camera.position, heroAt.clone().add(mid), p.clone().add(mid), { hw: 0.25 * HERO_H, hh: 0.5 * HERO_H }) : 0;
           o.blk = (o.blk || 0) + (bk - (o.blk || 0)) * Math.min(1, dtr * 8);   // 約 0.1 秒でなめらかに
-          o.sp.material.opacity = 1 - (1 - root.RQ.ghost.BLOCK_ALPHA) * o.blk;
+          opacity = 1 - (1 - root.RQ.ghost.BLOCK_ALPHA) * o.blk;
           o.tag.material.opacity = 0.15 + 0.35 * near;   // 札はふだんから薄く（約50%）、主人公に近い人は 15%
         }
         // 名前の札は近づいてから（2026-10-24 ユーザー判断：25 m 以内でふわっと出て、30 m でふわっと消える。遠い人は姿だけ）
         const tagK = 1 - ramp(dcam, 25, 30); if (!g.pacer) o.tag.material.opacity *= tagK;
         // カメラのすぐそば（数 m）を通る人は描かない（2026-10-24：レースで、ゴーストがカメラの横を抜けると半透明の大きな姿が画面いっぱいに重なる）。3.5〜7.5 m でふわっと出し、札はさらに遠く（6〜10 m）から
-        { const nk = ramp(dcam, 3.5 * HS, 7.5 * HS); o.sp.material.opacity *= nk; o.sp.visible = nk > 0.03; o.tag.material.opacity *= ramp(dcam, 6 * HS, 10 * HS); if (o.glow && nk < 0.03) o.glow.visible = false; }
-        if (g.fade != null && g.fade < 1) { o.sp.material.opacity *= g.fade; o.tag.material.opacity *= g.fade; if (o.glow) o.glow.material.opacity *= g.fade; o.sp.visible = o.sp.visible && g.fade > 0.02; }   // 出会う旅人が前後を入れ替えて離れたあと、数秒かけて薄くして消す（encounters.js。2026-10-28 ユーザー指示）
+        { const nk = ramp(dcam, 3.5 * HS, 7.5 * HS); opacity *= nk; o.sp.visible = nk > 0.03; o.tag.material.opacity *= ramp(dcam, 6 * HS, 10 * HS); if (o.glow && nk < 0.03) o.glow.visible = false; }
+        if (g.fade != null && g.fade < 1) { opacity *= g.fade; o.tag.material.opacity *= g.fade; if (o.glow) o.glow.material.opacity *= g.fade; o.sp.visible = o.sp.visible && g.fade > 0.02; }   // 出会う旅人が前後を入れ替えて離れたあと、数秒かけて薄くして消す（encounters.js。2026-10-28 ユーザー指示）
+        const material = o.model ? o.model.material : o.sp.material;
+        if (o.model) {
+          if (g.kind === 'self') opacity *= .48;
+          const faded = opacity < .995;
+          if (material.transparent !== faded) {
+            material.transparent = faded;
+            material.depthWrite = !faded;
+            material.needsUpdate = true;
+          }
+          if (!faded) opacity = 1;
+        }
+        material.opacity = opacity;
         o.tag.visible = !!g.tag && o.tag.material.opacity > 0.01;
         if (g.tag) { const d = Math.max(1, camera.position.distanceTo(o.sp.position)), sz = Math.min(Math.max(0.9 * HS, d * 0.04), d * 0.09); o.tag.position.copy(o.sp.position).add(new T.Vector3(0, HERO_H + sz * 0.6, 0)); o.tag.scale.set(sz * o.tag.userData.ar, sz, 1); }
       });
       if (ghostObj.size > list.length) {   // 一覧から消えた旅人（出会って離れた人）の板と札を片づける
         const keep = new Set(list.map(g => g.id));
-        for (const [id, o] of ghostObj) if (!keep.has(id)) { scene.remove(o.sp); scene.remove(o.tag); if (o.glow) { scene.remove(o.glow); o.glow.material.dispose(); } o.sp.material.dispose(); o.tag.material.map.dispose(); o.tag.material.dispose(); ghostObj.delete(id); }   // 絵（主人公と共有）は片づけない
+        for (const [id, o] of ghostObj) if (!keep.has(id)) { scene.remove(o.sp); scene.remove(o.tag); if (o.glow) { scene.remove(o.glow); o.glow.material.dispose(); } (o.model ? o.model.material : o.sp.material).dispose(); o.tag.material.map.dispose(); o.tag.material.dispose(); ghostObj.delete(id); }   // 絵（主人公と共有）は片づけない
       }
     }
     // 道端の NPC（2026-10-22 ユーザー要望）：会話の相手が、道の左か右のふち（道の外）に正面を向いて立つ。霧の中から近づくと見えてくる。
