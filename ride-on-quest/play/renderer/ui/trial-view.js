@@ -14,7 +14,6 @@
     if (!opts.onWorld) U.setBg('islandMap');
     screen.innerHTML = `
       <div class="trial${opts.onWorld ? ' on-world' : ''}">
-        <div class="queen"><img alt=""></div>
         <div class="win trial-panel">
           <div class="phase"></div>
           <div class="target"><b></b><small>W</small></div>
@@ -24,11 +23,9 @@
         <div class="win talk by-npc"><div class="who">${root.RQ.i18n.cap(root.RQ.data.WORLD.queen)}</div><div class="text"></div><div class="effect"></div></div>
       </div>`;
     const q = s => screen.querySelector(s);
-    let lines = TL.INTRO.slice(), lineT = 0, ended = false, poseT = 0;
+    let lines = TL.INTRO.slice(), lineT = 0, ended = false;
     q('.giveup').onclick = () => { if (!ended) onEvents(TL.giveUp(tr)); };   // タッチの画面（Enter の代わり）
-    const queen = q('.queen img');
-    // 女王のポーズ（仮のドット絵には1つしかないので、今は向きを変えない）。sec 秒たったら stand に戻す（0 なら戻さない）
-    const setPose = (p, sec = 0) => { U.setSprite(queen, 'coach', 'front', 0, 1.2); poseT = sec; };
+    const panel = q('.trial');
     let stopType = null;
     // スマホの縦では話の窓を 3 行までずつ。超える分は、次に話す行として前に入れる（2026-11-09 試走 指摘 7・判断 67A。U.talkPages）
     const say = text => {
@@ -41,15 +38,14 @@
     // 試練が終わったあと（ended）は tick で次の窓に進めない（足を止めると時計も止まる）ので、この時計で続きの窓を出す。窓に触っても次へ
     // （2026-11-10 窓口の読み直し：結果の文が 4 行以上だと、2 つ目からの窓が出なかった）
     let pageTimer = null;
-    const nextPage = () => { clearTimeout(pageTimer); pageTimer = null; if (!screen.contains(queen) || !lines.length) return; say(lines.shift()); if (lines.length) pageTimer = setTimeout(nextPage, LINE_SEC * 1000); };
+    const nextPage = () => { clearTimeout(pageTimer); pageTimer = null; if (!screen.contains(panel) || !lines.length) return; say(lines.shift()); if (lines.length) pageTimer = setTimeout(nextPage, LINE_SEC * 1000); };
     q('.talk .text').addEventListener('click', () => { if (ended && lines.length) nextPage(); });
-    setPose('talk');
     say(lines.shift());
 
     function onEvents(evs) {
       for (const e of evs) {
-        if (e.type === 'rampStart') { lines = []; const n = say(t('trial.start')); setPose('talk', 4 + (n - 1) * LINE_SEC); setTimeout(() => { if (!ended && screen.contains(queen)) q('.trial').classList.add('queen-gone'); }, (4 + (n - 1) * LINE_SEC) * 1000); }   // 試練が始まったら、上の女王（絵と窓）は消える（2026-10-26 ユーザー判断。開始のひとことが読めるよう 4 秒あとに。スマホの縦で窓が 2 つ以上なら、最後の窓も 4 秒読めるまで）
-        else if (e.type === 'level' && e.cheer) { setPose('cheer', 3); say(e.cheer); }
+        if (e.type === 'rampStart') { lines = []; const n = say(t('trial.start')); setTimeout(() => { if (!ended && screen.contains(panel)) q('.trial').classList.add('queen-gone'); }, (4 + (n - 1) * LINE_SEC) * 1000); }   // 試練が始まったら、上の女王（絵と窓）は消える（2026-10-26 ユーザー判断。開始のひとことが読めるよう 4 秒あとに。スマホの縦で窓が 2 つ以上なら、最後の窓も 4 秒読めるまで）
+        else if (e.type === 'level' && e.cheer) { say(e.cheer); }
         else if (e.type === 'done') done(e);
       }
     }
@@ -65,9 +61,6 @@
       q('.trial').classList.add('done');   // 結果の窓が出ている印（phone.css：スマホではこの間、走行データ・地図・速度計・ペースメーカーの窓を隠す。2026-11-10 窓口）
       TR.setGrade(0);
       const prev = U.ftp();
-      if (!e.ftp) setPose('stern');
-      else if (e.ftp > prev) { setPose('surprised'); setTimeout(() => { if (screen.contains(queen)) setPose('praise'); }, 2500); }
-      else setPose('praise');
       lines = [];   // 残っていた励ましの続きは捨てて、結果の文だけにする
       if (e.ftp) say(t('trial.done', { ftp: e.ftp, more: e.ftp > prev ? t('trial.stronger', { d: e.ftp - prev }) : '' }));
       else say(t('trial.noFtp'));
@@ -112,9 +105,6 @@
         TR.setGrade(0);   // 試練だけはギアで合わせる（ERG にしない）
         onEvents(TL.step(tr, dt, { power: S.power, cad: S.cad }));
         if (!ended && (lineT += dt) >= LINE_SEC && lines.length) say(lines.shift());
-        if (!ended && tr.phase === 'warmup' && !lines.length && poseT <= 0) setPose('stand');
-        if (!ended && tr.phase === 'ramp' && tr.low > 2) setPose('cheer', 1);   // 苦しそうなら励ます
-        if (!ended && poseT > 0 && (poseT -= dt) <= 0) setPose('stand');
         if (!ended) draw();
       },
       key(e) { if (e.key === 'Enter' && !ended) onEvents(TL.giveUp(tr)); },
