@@ -28,7 +28,7 @@
         <div class="place"></div>
         <div class="win ergbox" hidden><button class="erg-dn">◀</button><div class="erg-v"><span class="k">ERG</span><b class="ep"></b><small>%</small><b class="ew"></b><small>W</small></div><button class="erg-up">▶</button></div>
         <div class="countdown" hidden></div>
-        <div class="idle" hidden>ペダルを回すと進みます</div>
+        <div class="idle" hidden>${t('ride.pedal')}</div>
         <div class="win talk" hidden><img class="talk-face" alt=""><img class="talk-hero" alt="" hidden><div class="who"></div><div class="text"></div></div>
       </div>`;
     const q = s => screen.querySelector(s);

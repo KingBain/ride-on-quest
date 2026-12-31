@@ -82,12 +82,16 @@
   }
 
   // FTMS Control Point の返事（indication）：[0x80, 頼んだ命令, 結果]。結果 1＝成功、2＝未対応、3＝値が不正、4＝失敗、5＝制御権がない
-  const CP_RESULT = { 1: '成功', 2: '対応していない命令', 3: '値が範囲外', 4: '失敗', 5: '制御権がない（ほかのアプリが負荷を握っている）' };
-  const CP_OP = { 0x00: '制御権', 0x05: '目標パワー（ERG）', 0x07: '開始', 0x11: '勾配', 0x13: '補正（スピンダウン）' };
+  function replyLabel(kind, code) {
+    const i = root.RQ?.i18n, key = 'tr.' + kind + code;
+    if (i?.has?.(key)) return i.t(key);
+    const op = kind === 'op', id = op ? '0x' + code.toString(16) : code;
+    return i ? i.t(op ? 'tr.unknownOp' : 'tr.unknownResult', { id }) : kind + ' ' + id;
+  }
   function parseCPResponse(dv) {
     if (dv.byteLength < 3 || dv.getUint8(0) !== 0x80) return null;
     const op = dv.getUint8(1), result = dv.getUint8(2);
-    const r = { op, result, ok: result === 1, opName: CP_OP[op] || `命令 0x${op.toString(16)}`, text: CP_RESULT[result] || `不明な結果 ${result}` };
+    const r = { op, result, ok: result === 1, opName: replyLabel('op', op), text: replyLabel('result', result) };
     if (op === 0x13 && r.ok && dv.byteLength >= 7) { r.lo = dv.getUint16(3, true) / 100; r.hi = dv.getUint16(5, true) / 100; }   // 補正：この速さ（km/h）の間まで上げる
     return r;
   }

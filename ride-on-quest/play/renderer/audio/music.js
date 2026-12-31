@@ -34,6 +34,23 @@
     }
     const isRec = id => !!id && id.startsWith('rec:');
     const tempoOf = (id, kind) => (tempoFor && (tempoFor.id === id || tempoFor.id === kind) ? tempoFor.bpm : undefined);
+    function trackTitle(id) {
+      const key = 'music.' + (isRec(id) ? id.slice(4) : id);
+      return root.RQ?.i18n?.has?.(key) ? root.RQ.i18n.t(key) : 'Vélo 514';
+    }
+    function nowPlaying(id) {
+      // Keep Android controls in sync with the in-game title, including radio handoff.
+      try {
+        if (!root.navigator?.mediaSession || !root.MediaMetadata) return;
+        root.navigator.mediaSession.metadata = id ? new root.MediaMetadata({
+          title: trackTitle(id), artist: isRec(id) ? 'Amacha' : 'Vélo 514', album: 'Vélo 514',
+          artwork: [192, 512].map(size => ({
+            src: new URL('ride-' + size + '.png', root.document.baseURI).href,
+            sizes: size + 'x' + size, type: 'image/png'
+          }))
+        }) : null;
+      } catch (_) { /* Optional browser integration must never interrupt playback. */ }
+    }
     function begin(id, t, fade = FADE) {
       if (isRec(id)) {
         const rid = id.slice(4), tr = tracks[rid];
@@ -41,14 +58,15 @@
         cur = { id, kind: wantKind, rec: true, tr, h };
         const bpm = tempoOf(id, wantKind);
         if (tr.sync && bpm) { cur.rate = recs.rules.rateFor(bpm, tr.bpm); h.setRate(cur.rate); }
-        h.start(0); h.fade(1, fade);
+        h.start(0); h.fade(1, fade); nowPlaying(id);
         return;
       }
       const song = compiled[id], gain = synth.makeGain('bgm', 0);
       synth.fade(gain, 1, fade);
+      nowPlaying(id);
       cur = { id, kind: wantKind, song, st: seq.start(song, t, tempoOf(id, wantKind)), gain };
     }
-    function drop(sec) { if (cur && cur.rec) cur.h.kill(sec); else if (cur && cur.gain) synth.kill(cur.gain, sec); cur = null; }
+    function drop(sec) { if (cur) nowPlaying(null); if (cur && cur.rec) cur.h.kill(sec); else if (cur && cur.gain) synth.kill(cur.gain, sec); cur = null; }
     // シーン → 曲の ID（録音が先、無ければ手作り）
     function pick(sc) {
       const rid = recs && recs.rules ? recs.rules.trackFor(sc, tracks, { battleTrack: opt.battleTrack, failed }) : null;
@@ -158,7 +176,7 @@
       current: () => (cur ? cur.id : null),
       wanted: () => want,
       // 今の曲名（画面に出す。SHOW_TITLE）。鳴っていなければ ''
-      title: () => (!cur ? '' : `♪ ${cur.rec ? cur.tr.name : cur.song.name || cur.id}`),
+      title: () => (!cur ? '' : `♪ ${trackTitle(cur.id)}`),
       bpm: () => (!cur ? null : cur.rec ? (cur.tr.bpm ? Math.round(cur.tr.bpm * (cur.rate || 1)) : null) : cur.st.bpm),
       rate: () => (cur && cur.rec ? cur.rate || 1 : null),
       position: () => (cur && cur.rec ? cur.h.position() : null),
