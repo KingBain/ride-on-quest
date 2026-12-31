@@ -205,7 +205,7 @@
 
     // The unicycle is direct drive. Freewheels can coast while the pedals stop.
     let phase=0;
-    function update(dt,speed,cadence) {
+    function update(dt,speed,cadence,grade=0) {
       const travel=Math.abs(speed)*dt/radius;
       for(const w of wheels) w.rotation.x=(w.rotation.x+travel)%(2*Math.PI);
       const rpm=Number.isFinite(cadence)?Math.max(0,cadence):Math.min(95,speed*15);
@@ -214,6 +214,11 @@
       const spin = uni ? Math.abs(speed) / radius * 30 / Math.PI : rpm;
       const target = speed > 0 ? Math.min(1, spin / 35, 110 / Math.max(1, spin)) : 0;
       effort += (target - effort) * (1 - Math.exp(-dt / .15));
+      // Local +Z is forward. Keep the hips seated and hands on the grips.
+      // The unicyclist stays upright relative to the wheel.
+      const slope = Number.isFinite(grade) ? Math.min(1, Math.abs(grade) / .10) : 0;
+      const tuck = uni ? 0 : slope * (grade < 0 ? .145 : .095) * Math.min(1, Math.abs(speed));
+      torso.rotation.x += (tuck - torso.rotation.x) * -Math.expm1(-dt / .45);
       torso.rotation.z = -maxLean * effort * Math.sin(phase);
       for (const {s,thigh,shin,shoe,arm} of legs) {
         const a=phase+(s<0?Math.PI:0);
