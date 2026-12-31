@@ -29,11 +29,11 @@
     let stopType = null;
     // スマホの縦では話の窓を 3 行までずつ。超える分は、次に話す行として前に入れる（2026-11-09 試走 指摘 7・判断 67A。U.talkPages）
     const say = text => {
+      panel.classList.remove('queen-gone');
       if (stopType) stopType();
       const pages = text && text.raw != null ? [text.raw] : U.talkPages(q('.talk .text'), t('talk.quote', { text: loc(text) }));
       if (pages.length > 1) lines.unshift(...pages.slice(1).map(raw => ({ raw })));
       stopType = U.typeText(q('.talk .text'), pages[0]); lineT = 0;
-      return pages.length;
     };
     // 試練が終わったあと（ended）は tick で次の窓に進めない（足を止めると時計も止まる）ので、この時計で続きの窓を出す。窓に触っても次へ
     // （2026-11-10 窓口の読み直し：結果の文が 4 行以上だと、2 つ目からの窓が出なかった）
@@ -44,7 +44,7 @@
 
     function onEvents(evs) {
       for (const e of evs) {
-        if (e.type === 'rampStart') { lines = []; const n = say(t('trial.start')); setTimeout(() => { if (!ended && screen.contains(panel)) q('.trial').classList.add('queen-gone'); }, (4 + (n - 1) * LINE_SEC) * 1000); }   // 試練が始まったら、上の女王（絵と窓）は消える（2026-10-26 ユーザー判断。開始のひとことが読めるよう 4 秒あとに。スマホの縦で窓が 2 つ以上なら、最後の窓も 4 秒読めるまで）
+        if (e.type === 'rampStart') { lines = []; say(t('trial.start')); }
         else if (e.type === 'level' && e.cheer) { say(e.cheer); }
         else if (e.type === 'done') done(e);
       }
@@ -79,7 +79,7 @@
       q('.target b').textContent = tr.target;
       q('.target').hidden = tr.phase === 'done';   // 終わったら目標のワット数は出さない（「試練の終わり」だけ）
       const left = ramp ? TL.STEP_SEC - (tr.t % TL.STEP_SEC) : TL.WARM_SEC - tr.t;
-      q('.giveup').hidden = !ramp || ended;
+      q('.giveup').hidden = ended;
       q('.info').textContent = tr.phase === 'done' ? '' : ramp
         ? t('trial.nextStep', { left: U.mmss(left), ftp: tr.best1 ? Math.round(tr.best1 * 0.75) + ' W' : '—' })
         : t('trial.toRamp', { left: U.mmss(left) });
@@ -104,7 +104,13 @@
         }
         TR.setGrade(0);   // 試練だけはギアで合わせる（ERG にしない）
         onEvents(TL.step(tr, dt, { power: S.power, cad: S.cad }));
-        if (!ended && (lineT += dt) >= LINE_SEC && lines.length) say(lines.shift());
+        if (!ended && lineT !== null && (lineT += dt) >= LINE_SEC) {
+          if (lines.length) say(lines.shift());
+          else {
+            panel.classList.add('queen-gone');
+            lineT = null;
+          }
+        }
         if (!ended) draw();
       },
       key(e) { if (e.key === 'Enter' && !ended) onEvents(TL.giveUp(tr)); },
