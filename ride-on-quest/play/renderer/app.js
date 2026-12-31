@@ -1466,7 +1466,14 @@ function boot() {
   }
   // 敵の出る地域：いま走っている所の地形（RQ.ride.areaAt。2026-10-25 ユーザー判断）。3D の世界がまだ無ければ、走り出す所（start）
   const areaNow = start => () => { const e = world && world.extras(); const at = e || start; return at ? RQ.ride.areaAt(net, at) : null; };
-  const newRec = () => ({ samples: [], acc: { p: 0, c: 0, hr: 0, s: 0, n: 0 }, dist: 0, date: new Date(), t0: Date.now(), pauseMs: 0 });
+  // Never carry a connection across a restored ride or a change of account.
+  const rideSync = new WeakMap();
+  const newRec = () => {
+    const record = { samples: [], acc: { p: 0, c: 0, hr: 0, s: 0, n: 0 }, dist: 0, date: new Date(), t0: Date.now(), pauseMs: 0 };
+    const id = RQ.fitnessSyncer?.status()?.id;
+    if (id) rideSync.set(record, id);
+    return record;
+  };
   function nextSegment() {
     if (!run) return;
     if (run.done) return askMore();   // 試練のあとの1戦も、旅と同じく「これで終わる／続けて走る」（2026-10-28 ユーザー判断）
@@ -1788,6 +1795,7 @@ function boot() {
     saveGhost(o);
     saveRideMetrics(rec.samples, rec.t0, ftp, o.kind || null);   // 月のレポート（試作）の走りの数値
     const reportRider = RQ.cyclists.resolve(run?.cyclist, o.hero || settings.rideHero);
+    const syncId = rideSync.get(rec);
     const samples = rec.samples, dist = rec.dist, startMs = rec.t0, stravaText = o.stravaText(tr) + '\n' + t('sum.stravaLink', { url: RQ.pages.play });   // 説明の終わりに紹介ページ（2026-10-25 ユーザー要望）
     const storyP = askStory(o, tr, samples, dist).then(story => (story ? RQ.storyFacts.withStory(stravaText, story) : null));   // 冒険記入りの文（届かなければ null）
     const fitDesc = text => text.split('\n').slice(2).filter(Boolean).join(' / ');
@@ -1817,7 +1825,9 @@ function boot() {
               fit: { samples, ftp, name, description: fitDesc(sv.stravaText()) },
               photos: shots, startMs, label: ph?.label || ''
             });
-            if (view === sv) sv.setExports(bundle, clearAfter);
+            if (view !== sv) return;
+            sv.setExports(bundle, clearAfter);
+            if (syncId) sv.syncRide(RQ.fitnessSyncer.upload(syncId, bundle));
           } catch (error) {
             if (view === sv) sv.setExports(null, null, prepare);
           }
