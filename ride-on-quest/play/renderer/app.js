@@ -134,7 +134,7 @@ function boot() {
     const btn = $('#ride-connect'), field = $('#ride-key'), url = $('#share-url');
     btn.disabled = url.disabled = true;
     saveSettings();
-    const pending = RQ.shareCore.connect(settings.shareUrl, field.value.trim());
+    const pending = RQ.shareCore.connect(settings.shareUrl, field.value.trim() || 'public');
     field.value = '';
     $('#ride-status').textContent = await pending ? t('set.connected') : t('set.failed');
     btn.disabled = url.disabled = false;
@@ -144,6 +144,14 @@ function boot() {
     $('#ride-status').textContent = '';
   });
   $('#share-url').value = settings.shareUrl; $('#share-auto').checked = settings.shareAuto !== false;
+  if (settings.shareUrl) {
+    const bootUrl = settings.shareUrl;
+    RQ.shareCore.connect(bootUrl, 'public').then(ok => {
+      if (settings.shareUrl === bootUrl) {
+        $('#ride-status').textContent = ok ? t('set.connected') : t('set.failed');
+      }
+    });
+  }
   $('#effect').value = settings.effect; $('#effect-v').textContent = settings.effect + ' %';
   $('#erg-on').checked = settings.ergOn !== false;
   $('#dots').value = settings.dots;
