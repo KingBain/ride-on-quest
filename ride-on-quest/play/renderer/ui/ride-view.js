@@ -164,7 +164,7 @@
       if (race && hold > 0) {
         countdown(dt); TR.setGrade(0); v = 0;
         gframe = root.RQ.ghost.frame(net, race.ghosts, 0, RD.info(ride), RD.ahead(ride, 15));
-        if (v3) { v3.update(ride, 0, false, S.cad); if (v3.updateGhosts) v3.updateGhosts(gframe, 0, { spread: 20 }); }
+        if (v3) { v3.update(ride, 0, false, S.cad); if (v3.updateGhosts) v3.updateGhosts(gframe, 0, { race: true }); }
         q('.r-dist').textContent = t('ride.beforeStart', { n: ranks }); togo();
         return;
       }
@@ -190,7 +190,7 @@
       if (race) {   // レースの相手（同じ時計で）。順位だけを出す
         const me = RD.info(ride);
         gframe = root.RQ.ghost.frame(net, race.ghosts, ride.clock, me, RD.ahead(ride, 15));
-        if (v3 && v3.updateGhosts) v3.updateGhosts(gframe, ride.clock, { spread: 20 });   // スタートは9人を道幅の中でずらして並べ、20秒かけて左側通行の位置へ（見た目だけ）
+        if (v3 && v3.updateGhosts) v3.updateGhosts(gframe, ride.clock, { race: true });
         rank = RC.rankNow(net, race.ghosts, ride.clock, ride.ridden, race.su.goal);
       } else if (o.ghosts) {   // 旅人は出会う形で出す（encounters）。それ以外は記録どおり
         if (o.encounters) o.encounters.tick(ride.clock, ride, S.power);   // ゴースト：同じ時計（走り始めてからの経過。ride.clock）で、全員の位置を出す

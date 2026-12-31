@@ -8,7 +8,7 @@
     cargo: 'Cargo bike mom', office: 'Business commuter'
   };
 
-  function create(T, id) {
+  function create(T, id, shared) {
     if (!Object.hasOwn(names, id)) return null;
     const uni = id === 'uni', sport = id === 'single', cargo = id === 'cargo', office = id === 'office';
     const ink = 0x202336, steel = 0xb4cad2, cream = 0xfff4d6, leather = 0x984d2e;
@@ -46,7 +46,13 @@
       m.quaternion.setFromUnitVectors(up,v.normalize());
     }
     const bar = (c,r,p,q) => tube(body,c,r,p,q);
-    function bake(node) {
+    function bake(node, index) {
+      if (shared?.[index]) {
+        for (const m of node.children) m.geometry.dispose();
+        node.clear();
+        node.add(new T.Mesh(shared[index], material));
+        return;
+      }
       const pos=[], colors=[];
       for (const m of node.children) {
         m.updateMatrix();
@@ -63,6 +69,7 @@
       geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
       geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       geometry.computeVertexNormals();
+      if (shared) shared[index] = geometry;
       node.add(new T.Mesh(geometry,material));
     }
 
@@ -224,7 +231,7 @@
       }
     }
     update(0,0,0);
-    return {group,update};
+    return {group,update,material};
   }
   // Existing records, training plans and shared ghosts use these stable keys.
   const slots = {single:'warrior', uni:'wizard', cargo:'monk', office:'priest'};

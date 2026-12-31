@@ -109,3 +109,17 @@ test('older saves, links and ghosts resolve to the four cyclists', () => {
   }
   assert.deepEqual(fs.readdirSync(path.resolve(path.dirname(src),'../../assets/hero')), ['cyclists']);
 });
+
+test('race riders share geometry but animate and fade independently', () => {
+  const shared = [];
+  const first = RQ.cyclists.create(T, 'single', shared);
+  const second = RQ.cyclists.create(T, 'single', shared);
+  first.update(.1, 7);
+  first.material.opacity = .48;
+  assert.equal(second.material.opacity, 1);
+  assert.notEqual(first.group.getObjectByName('wheel').rotation.x,
+    second.group.getObjectByName('wheel').rotation.x);
+  first.group.children.forEach((joint, i) => {
+    assert.equal(joint.children[0].geometry, second.group.children[i].children[0].geometry);
+  });
+});
