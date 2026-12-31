@@ -1118,3 +1118,5 @@ body:has(.end-choice) .turn { bottom: 2%; }
 .king .coach-icon { float: left; height: 2.6em; margin-right: .75em; }
 .king:has(.coach-icon) { display: flow-root; }
 .trial .coach-clock { color: #ffe074; font-size: var(--fs-s); }
+.dl-top button { min-height: 44px; }
+.dl-top .dl-msg { flex-basis: 100%; overflow-wrap: anywhere; }

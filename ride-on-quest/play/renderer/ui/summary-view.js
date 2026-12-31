@@ -145,7 +145,19 @@
     const descNow = () => (o.stravaText || '').split('\n').slice(2).join('\n');   // 説明（1行目のタイトルと空行のあと）
     // タイトルと説明は別々の欄に貼るので、コピーも分ける
     // text は文字列か、押したときに文字列を返す関数（説明は、冒険記が届いたら差し替わるので、押したときの中身を使う）
-    const copyBtn = (label, text) => { const b = U.el('button'); b.textContent = label; b.onclick = () => { RQ.platform.copyText(typeof text === 'function' ? text() : text); b.textContent = label + ' ✓'; setTimeout(() => { b.textContent = label; }, 1500); }; return b; };
+    const copyNote = q('.copy-note');
+    const copyBtn = (label, text) => {
+      const b = U.el('button');
+      b.textContent = label;
+      b.onclick = async () => {
+        const ok = await P.copyText(typeof text === 'function' ? text() : text);
+        copyNote.textContent = t(ok === false ? 'sum.copyDenied' : 'sum.copyNote');
+        if (ok === false) return;
+        b.textContent = label + ' ✓';
+        setTimeout(() => { b.textContent = label; }, 1500);
+      };
+      return b;
+    };
     // タイトルと説明のコピーは、まとめの上に（2026-11-15 試走 U6：ユーザー「FITファイルを上げてもストラバに反映されないから、タイトルをコピーと説明をコピーは上にないとだめ。」）。
     // Strava は FIT を上げてもタイトルと説明が入らないので、手で貼るための 2 つ。開いてすぐ見える所（iPhone の「記録をダウンロード」の段のすぐ下）。まとめの画像には入れない（data-noshot）
     { const row = q('.copy-top'), [title0] = (o.stravaText || '').split('\n');
@@ -231,7 +243,49 @@
     }
     // Strava の説明文の差し替え（冒険記が届いたとき。app.js が呼ぶ）。「説明をコピー」は押したときの中身を使う
     function setStravaText(text) { if (typeof text === 'string' && text) o.stravaText = text; }
-    return { kind: 'summary', tick() { TR.setGrade(0); }, setFit, setPhotos, setBundle, setStravaText, stravaText: () => o.stravaText };
+    function setExports(bundle, save, retry) {
+      const top = q('.dl-top'), msg = q('.dl-msg');
+      top.hidden = false;
+      top.replaceChildren(msg);
+      msg.setAttribute('role', 'status');
+      const button = (key, action, primary = false) => {
+        const b = U.el('button', primary ? 'dl-btn' : '');
+        b.textContent = t('sum.' + key);
+        b.onclick = action;
+        top.insertBefore(b, msg);
+        return b;
+      };
+      if (!bundle) {
+        msg.textContent = t(retry ? 'sum.dlFailed' : 'sum.preparing');
+        if (retry) button('retry', retry);
+        return;
+      }
+      msg.textContent = t('sum.exportHint');
+      const open = () => P.stravaUpload();
+      const exportFit = async strava => {
+        const result = await save(() => {
+          const file = bundle.downloadFit();
+          if (strava) {
+            // Never delay navigation for a permission prompt.
+            P.copyText(descNow()).then(ok => {
+              copyNote.textContent = t(ok ? 'sum.copyNote' : 'sum.copyDenied');
+            }).catch(() => { copyNote.textContent = t('sum.copyDenied'); });
+            open();
+          }
+          return file;
+        });
+        msg.textContent = result.ok ? t('sum.pickFit', { file: bundle.filename }) : t('sum.dlFailed');
+      };
+      button('exportStrava', () => exportFit(true), true);
+      button('fitDl', () => exportFit(false));
+      button('openStrava', open);
+      if (bundle.shareSummary) button('shareSummary', bundle.shareSummary);
+      button('backupZip', async () => {
+        const result = await save(() => P.giveBundle(bundle));
+        msg.textContent = t(result.ok ? 'sum.saved' : result.error === 'cancelled' ? 'sum.notSaved' : 'sum.dlFailed');
+      });
+    }
+    return { kind: 'summary', setExports, tick() { TR.setGrade(0); }, setFit, setPhotos, setBundle, setStravaText, stravaText: () => o.stravaText };
   }
 
   root.RQ.views.summary = summaryView;
