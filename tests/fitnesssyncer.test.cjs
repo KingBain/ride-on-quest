@@ -10,7 +10,7 @@ function storage() {
     removeItem: k => items.delete(k), clear: () => items.clear() };
 }
 
-function browser() {
+function browser(personal = false) {
   const sessionStorage = storage(), localStorage = storage(), requests = [];
   let next;
   function load(url = page) {
@@ -26,7 +26,8 @@ function browser() {
           { access_token: 'access', refresh_token: 'refresh', expires_in: 0 });
       } };
     context.window = context;
-    vm.runInNewContext(source.replace(/const clientId = .*?;/, "const clientId = 'test';"), context);
+    const script = personal ? source : source.replace(/const personalRedirect = .*?;/, "const personalRedirect = '';");
+    vm.runInNewContext(script, context);
     return RQ.fitnessSyncer;
   }
   async function login(remember, badState = false) {
@@ -74,4 +75,21 @@ test('remember, refresh, upload only to the original account and disconnect', as
   await sync.disconnect();
   assert.ok(b.requests[3].url.endsWith('/revoke_token'));
   assert.equal(sync.status(), null);
+});
+
+test('personal flow validates the pasted URL and uses the registered redirect throughout', async () => {
+  const b = browser(true);
+  const sync = b.load();
+  const grant = new URL(await sync.connect(true)).searchParams;
+  const redirect = 'https://personal.fitnesssyncer.com/';
+  assert.equal(grant.get('redirect_uri'), redirect);
+  const query = '?code=example&state=' + grant.get('state');
+  await assert.rejects(sync.finishPersonal('https://example.org/' + query));
+  assert.equal(b.requests.length, 0);
+  await sync.finishPersonal(redirect + query);
+  await assert.rejects(sync.finishPersonal(redirect + query));
+  b.sessionStorage.clear();
+  const restored = b.load();
+  await restored.upload(restored.status().id, { activity: new Blob(['fit']), filename: 'ride.fit' });
+  for (const request of b.requests.slice(0, 2)) assert.equal(request.body.get('redirect_uri'), redirect);
 });
