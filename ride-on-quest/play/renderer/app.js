@@ -1806,6 +1806,25 @@ function boot() {
       // FIT の説明にも冒険記を入れるので、冒険記を待ってから zip にする（届かなければ、待つのは最大 25 秒＝sharecore の STORY_TIMEOUT_MS）
       const sv = view, [name] = stravaText.split('\n'), shots = ph && settings.photos !== false ? ph.shots : [];
       const wait = new Promise(res => setTimeout(res, 1500));
+      // Prepare once before the tap so download, clipboard and popup use the same gesture.
+      if (samples.length >= 60 && RQ.platform.buildBundle && sv.setExports) {
+        const prepare = async () => {
+          sv.setExports(null);
+          await wait;
+          if (view !== sv) return;
+          try {
+            const bundle = await RQ.platform.buildBundle({
+              fit: { samples, ftp, name, description: fitDesc(sv.stravaText()) },
+              photos: shots, startMs, label: ph?.label || ''
+            });
+            if (view === sv) sv.setExports(bundle, clearAfter);
+          } catch (error) {
+            if (view === sv) sv.setExports(null, null, prepare);
+          }
+        };
+        prepare();
+        return;
+      }
       // iPhone・iPad（2026-11-12 試走 判断 17a）：勝手にダウンロードしない。まとめの上の「記録をダウンロード」を押して保存する。
       // 押すまで「まだ保存していません」、保存できたら「保存しました」。控え（rq.resume）はボタンで保存できたときだけ消す（押さずに閉じたら、次に開いたとき保存し直せる）。
       // zip は裏で先に作っておき（冒険記が届いたら作り直す）、押したらすぐ渡す（共有の窓は押した直後でないと断られる）。冒険記を待たずに押したら、今の説明文のまま

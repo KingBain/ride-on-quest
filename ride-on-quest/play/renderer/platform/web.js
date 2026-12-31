@@ -81,9 +81,9 @@
   }));
 
   async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); return; } catch (_) { /* 古いやり方で */ }
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* 古いやり方で */ }
     const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
-    try { document.execCommand('copy'); } catch (_) {} t.remove();
+    try { return document.execCommand('copy'); } catch (_) { return false; } finally { t.remove(); }
   }
 
   // まとめの画面を PNG にしてダウンロード（renderer/platform/snapshot.js）
@@ -132,7 +132,23 @@
     for (let i = 0; i < photos.length; i++) { try { files.push({ name: `${base}-${i + 1}.jpg`, data: new Uint8Array(await photos[i].arrayBuffer()) }); count++; } catch (e) { console.warn('写真を入れられなかった', e); failed.push('photo'); } }
     if (!files.length) throw new Error('nothing to save');
     const zip = new Blob([RQ.zip.makeZip(files, now)], { type: 'application/zip' }), name = `ride-on-quest-${stamp(d)}.zip`;
-    return { blob: zip, name, fit: fitName, count, report: !failed.includes('report') && !!report, failed, files: files.map(f => f.name), again: () => download(zip, name) };
+    // Keep just the standalone exports alongside the archive, without retaining the photos.
+    const activity = fitName && new Blob([files[0].data], { type: 'application/octet-stream' });
+    const route = tag || safeName(fit?.name?.replace(/^Vélo 514\s*:\s*/, ''));
+    const filename = `Velo514-${route ? route + '-' : ''}${stamp(d, true)}.fit`;
+    const png = files.find(f => f.name.endsWith('.png'));
+    const image = png && new Blob([png.data], { type: 'image/png' });
+    async function shareSummary() {
+      if (env.share && root.File) {
+        try {
+          const files = [new File([image], png.name, { type: image.type })];
+          if (nav.canShare({ files })) return await nav.share({ files });
+        } catch (e) { if (e?.name === 'AbortError') return; }
+      }
+      anchor(image, png.name);
+    }
+    return { filename, downloadFit: activity && (() => anchor(activity, filename)),
+      shareSummary: image && shareSummary, blob: zip, name, fit: fitName, count, report: !failed.includes('report') && !!report, failed, files: files.map(f => f.name), again: () => download(zip, name) };
   }
   async function saveBundle(o) { const b = await buildBundle(o); download(b.blob, b.name); return b; }
   // 作っておいた zip を渡す（押したとき）。渡せたら b、共有の窓を閉じたら失敗
@@ -182,9 +198,8 @@
     ridesFetch: ({ url, owner, from, to } = {}) => share().ridesFetch(url, owner, from, to),
     ridesDelete: ({ url, owner } = {}) => share().ridesDelete(url, owner),   // Strava の説明文の「冒険記」（試作）。失敗は null
     copyText,
-    // Strava：まずタイトルをクリップボードへ（説明は画面のボタンで）、アップロードのページを開き、まとめの画像もダウンロードする
-    async stravaUpload(file, text) {
-      if (typeof text === 'string') await copyText(text.split('\n')[0]);
+    // Open synchronously while the tap still grants popup permission.
+    stravaUpload() {
       root.open('https://www.strava.com/upload/select', '_blank', 'noopener');
       return null;   // まとめの画像と道中の写真は、まとめを出したときの zip に入っている
     },
