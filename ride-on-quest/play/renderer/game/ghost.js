@@ -9,7 +9,8 @@
   const RN = typeof require !== 'undefined' ? require('./roadnet.js') : root.RQ.roadnet;
   const VERSION = 1, STEP = 5, END_NEAR = 15;   // pts は5秒ごと（と、道が変わる所）。END_NEAR：道の端に着いたとみなす近さ（m。1 秒＝約 50 km/h の走り）
   const SHOW_M = 250, NAME_M = 100;             // 絵を出す距離、名前を出す距離（緯度・経度の直線距離。ユーザー確認済み）
-  const NAMES = ['ミナ', 'トール', 'リュカ', 'ノエ', 'カイ', 'ソラ', 'ハル', 'ユウ', 'レン', 'ミオ', 'タロ', 'サキ', 'ジン', 'アカリ', 'ロク', 'ヒナ', 'ダン', 'セナ', 'コウ', 'ナギ', 'テツ', 'リオ', 'モモ', 'ゴロー'];
+  const NAMES = ['Mathieu', 'Émilie', 'Félix', 'Amélie', 'Gabriel', 'Chloé', 'Samuel', 'Olivier', 'Léa', 'Malik', 'Nora', 'Yasmine', 'Hugo', 'Inès', 'Antoine', 'Sofia', 'Wei', 'Amira', 'David', 'Maya', 'Simon', 'Fatima', 'Lucas', 'Anaïs'];
+  const defaultName = () => root.RQ?.i18n?.t('course.rider') || 'Rider';
 
   // 1秒ごとの記録 [{ rd（道の添え字）, rs（道の上の距離 m、a から）, rdir（向き）}, ...] から、ゴーストを作る。
   // 道が変わる所は、前の道の終わりと次の道の始まりを、同じ時刻（境目の半秒前）の2点にする
@@ -33,7 +34,7 @@
       last = smp; sec = t;
     });
     if (last && pts.length && pts[pts.length - 1][0] < sec) pts.push([sec, route.length - 1, +travel(last.rd, last.rs, last.rdir).toFixed(1)]);
-    return { v: VERSION, net: net.version, id: meta.id || `g${Date.now().toString(36)}`, name: meta.name || '旅人', hero: meta.hero || 'warrior', kind: meta.kind || 'self',
+    return { v: VERSION, net: net.version, id: meta.id || `g${Date.now().toString(36)}`, name: meta.name || defaultName(), hero: meta.hero || 'warrior', kind: meta.kind || 'self',
       course: meta.course || null, side: meta.side || null, sec, route, pts, born: meta.born, lead: meta.lead, date: meta.date };
   }
 
@@ -49,7 +50,7 @@
   function fromServer(net, g) {
     if (!Array.isArray(g?.route) || !g.route.every(Array.isArray) || !Array.isArray(g.pts) || !g.pts.every(p => Array.isArray(p) && Number.isInteger(p[1])) || !valid(net, g) || g.pts.length > 8000 || g.route.length > 600 || !HEROES.includes(g.hero)) return null;
     if (!g.pts.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) || !g.route.every(r => Array.isArray(r) && (r[1] === 1 || r[1] === -1))) return null;
-    const name = [...String(g.name == null ? '' : g.name).normalize('NFKC').replace(/[\u0000-\u001f<>]/g, '').trim()].slice(0, 8).join('') || '旅人';
+    const name = [...String(g.name == null ? '' : g.name).normalize('NFKC').replace(/[\u0000-\u001f<>]/g, '').trim()].slice(0, 8).join('') || defaultName();
     return { v: VERSION, net: g.net, id: `x${String(g.id || '').slice(0, 24)}`, name, hero: g.hero, kind: 'imported', course: typeof g.course === 'string' ? g.course.slice(0, 24) : null,
       side: g.side === 'left' ? 'left' : 'right', race: g.race && Number.isInteger(g.race.laps) && Number.isFinite(g.race.time) ? { laps: g.race.laps, time: g.race.time } : undefined, sec: Number.isFinite(g.sec) ? g.sec : g.pts[g.pts.length - 1][0], route: g.route.map(r => [String(r[0]), r[1]]), pts: g.pts.map(p => [p[0], p[1], p[2]]), date: Number.isFinite(g.created) ? g.created * 1000 : undefined };
   }
