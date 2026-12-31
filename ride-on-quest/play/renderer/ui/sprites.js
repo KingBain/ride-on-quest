@@ -11,6 +11,7 @@
   // shield 盾の色、ears（pointy）、tusks 牙、beard ひげ、stripes 虎の皮の縞、cracks 溶岩のひび、eye 目の色
   const H = {
 
+    coach:     { skin: '#bc7956', hair: '#242039', style: 'short', hat: 'cap', hatc: '#ff604a', body: '#078594', trim: '#ffe074', legs: '#162445', boots: '#faf4df' },
     queen:     { skin: '#f6d0a8', hair: '#c05030', style: 'long', hat: 'crown', body: '#a02040', trim: '#f0d060', robe: true, cape: '#f0f0f0', weapon: 'staff', orb: '#60c0f0' },
     // 島の人たち
     elder:     { skin: '#e8b890', hair: '#e0e0e0', style: 'bald', beard: '#e0e0e0', body: '#7a6a4a', trim: '#4a3a2a', robe: true, weapon: 'staff', orb: null },

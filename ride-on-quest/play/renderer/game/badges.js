@@ -26,7 +26,7 @@
     { id: 'star1000', g: 'battle', sym: '☆', need: 1000 },
     { id: 'perfect', g: 'battle', sym: '✪' },
     { id: 'elite', g: 'battle', sym: '⚔' },
-    { id: 'trial', g: 'train', sym: '♕' },
+    { id: 'trial', g: 'train', sym: '▲' },
     { id: 'ftpUp', g: 'train', sym: '↑' },
     { id: 'ride5', g: 'train', sym: '◷' },
     { id: 'ride2h', g: 'train', sym: '◷', need: 120 },

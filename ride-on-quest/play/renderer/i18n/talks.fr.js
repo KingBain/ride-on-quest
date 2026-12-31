@@ -32,7 +32,7 @@
       "lines": [
         "Grâce à toi, le roi ogre a reculé. Toute l’île respire mieux.",
         "Rentrons doucement. Laisse tes jambes tourner sans effort.",
-        "La reine t’attend avec le bilan de ton entraînement.",
+        "Ton entraîneur t’attend avec le bilan de ton entraînement.",
         "Merci. Encore quelques coups de pédale et j’irai faire mon rapport."
       ]
     },

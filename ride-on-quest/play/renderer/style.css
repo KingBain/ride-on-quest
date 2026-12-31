@@ -1114,3 +1114,7 @@ body:has(.end-choice) .turn { bottom: 2%; }
 .island-network select.min {background:#132637;color:#fff;border:1px solid #e1bc80;max-width:100%}
 .island-network .course-pages select {width:100%;text-align:left}
 .island-network .course-start select[hidden] {display:none}
+
+.king .coach-icon { float: left; height: 2.6em; margin-right: .75em; }
+.king:has(.coach-icon) { display: flow-root; }
+.trial .coach-clock { color: #ffe074; font-size: var(--fs-s); }

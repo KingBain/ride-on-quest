@@ -95,7 +95,7 @@
       ],
       story: [
         ['Grandma says the fire-mountain never used to get angry.'],
-        ['The Queen is looking for someone strong.', '…Hey, is it you?'],
+        ["Coach is looking for a climbing partner.", "…Hey, is it you?"],
         ['They say the Legendary Rider is super fast! Hey, race me!'],
       ],
       tips: [
@@ -123,7 +123,7 @@
       ],
       story: [
         ['Hsss!', '＃The cat bristles toward the fire-mountain. Something is there.'],
-        ['Mrrow.', '＃On the cat\'s collar is carved the Queen\'s crest…?'],
+        ["Mrrow.", "＃A tiny bicycle on the collar!"],
       ],
       tips: [
         ['Mrr.', '＃The cat dashes off, stops dead, and starts grooming. …Rest matters too.'],
@@ -143,10 +143,10 @@
         ['The wind hath changed. Each day the isle shows a different face.'],
       ],
       story: [
-        ['Long ago this isle was green. The fire-mountain slept, and the Queen ruled in peace.'],
-        ['To guard her people, the Queen tests the strong, seeking one to face the Ogre King.'],
-        ['Word of thee hath spread across the isle. The Queen will be glad of it.'],
-        ['The Queen spoke thus: "Whoso passes my trial shall have the blessing of the Isle of Fire."'],
+        ["The club used to meet at the foot of Mount Royal."],
+        ["Coach runs the ramp test on the mountain."],
+        ["The whole club has heard about your ride."],
+        ["Your best minute on the ramp counts."],
       ],
       tips: [
         ['After a hard effort, spin truly easy. Heed the words of thine elders.'],
@@ -157,7 +157,7 @@
         ['Rest is training too. I myself train daily — with an afternoon nap.'],
         ['For a long road, rice balls and water. Once hunger strikes, ’tis too late.'],
         ['He who enjoys the view is he who reaches the end of a long road.'],
-        ['The Queen bade thee test thy legs in the trial now and then, that thy battles match thy strength.'],
+        ["Retest your FTP to update your battle targets."],
       ],
     },
     oldknight: {
@@ -201,9 +201,9 @@
         ['Children from Towerfoot Village sometimes come to play at my spring. I love the bustle.'],
       ],
       story: [
-        ['Only those who pass the Queen\'s trial receive the blessing of the Isle of Fire.'],
-        ['The Queen was speaking of you. She seemed so very glad.'],
-        ['The Queen said, "That one may truly be the Legendary Rider."'],
+        ["Coach knows every bend in the climb."],
+        ["Coach was talking about your progress."],
+        ["Coach thinks you could lead the group."],
       ],
       tips: [
         ['After a hard effort, spin quietly, like still spring water.'],
@@ -214,7 +214,7 @@
         ['On a weary day, rest without guilt. That too is training.'],
         ['Sip before you thirst. That is the great secret of the long road.'],
         ['When the ride is done, eat well and sleep well.'],
-        ['The Queen said, "On the day of the trial, come well rested and well fed."'],
+        ["Coach says the first five minutes are for warming up."],
       ],
     },
     alchemist: {
@@ -281,7 +281,7 @@
         ['♪Hang the nets, and the wind will sing~ …A song the fishermen taught me!'],
       ],
       story: [
-        ['♪ On a green isle there dwelt a Queen~ The mountain slept, the sea was blue~ An old song!'],
+        ["♪ Past the canal and up the mountain…"],
         ['One year the fire-mountain woke, and Ogres came forth with the lava. …The rest of the song is sad.'],
         ['The Ogre King wants the isle\'s fire for himself… or so they say. Fine stuff for a new song!'],
       ],
@@ -358,9 +358,9 @@
       ],
       story: [
         ['Since the Ogre King\'s castle went up, even the open sea turns murky.', 'Diving scares me a bit now.'],
-        ['Anyone who passes the Queen\'s trial gets the Isle\'s blessing!', 'Is that stronger than the sea gods?'],
+        ["The club meets downtown before the climb.", "Is that stronger than the sea gods?"],
         ['The day the knights stormed the castle, we saw red fire from the sea. …Three times!'],
-        ['Hey, the Queen said it! "That one may be the legendary rider!"', 'That\'s you, right?'],
+        ["Coach said you were the rider to watch!", "That's you, right?"],
       ],
       tips: [
         ['Dive, surface, breathe. After a hard minute, take a proper breath, okay?'],
@@ -384,10 +384,10 @@
         ['The wind\'s gone round to the west. Headwind on the way home, so save your legs, dear.'],
       ],
       story: [
-        ['The Queen once stopped at the lighthouse and said,', '"Grant the Isle\'s blessing to those who pass my trial."'],
+        ["Coach stopped by the lighthouse.", "“See you downtown!”"],
         ['While the crater burns, the Ogre King returns. …Like my lamp.', 'A fire that won\'t go out is a fearsome thing.'],
         ['The night the knights marched on the castle, I raised the lamp high.', 'All three times, it lit their way home.'],
-        ['From the lighthouse I can see the Queen\'s palace. Word of you has reached it, dear.'],
+        ["I can see the cycling club from the lighthouse."],
       ],
       tips: [
         ['The lamp flashes bright, then goes dark. Your legs may rise and fall too, dear.'],
@@ -412,7 +412,7 @@
       ],
       story: [
         ['They say this forest was greener once, back when the fire-mountain slept.'],
-        ['The Queen seeks a strong one. Someone who works better than any herb.'],
+        ["Coach wants a rider who can set a steady pace."],
         ['The Ogre King rises again and again from the crater\'s fire. Every forest dweller knows it.'],
         ['The Stargazer said the legendary rider would come. …Could it be you?'],
       ],
@@ -464,9 +464,9 @@
         ['The ground is warm beneath your feet, is it not? The fire-mountain is breathing.'],
       ],
       story: [
-        ['Long ago the mountain\'s god slept. The isle was green, and the Queen ruled it.'],
+        ["Long before the club started, we rode here together."],
         ['One year the god awoke, and with the lava came the Ogres.'],
-        ['I am told the mountain god\'s blessing also dwells in those who pass the Queen\'s trial.'],
+        ["The mountain is where we test our legs."],
         ['Her Majesty was glad. "That one may be the legendary rider," she said.'],
       ],
       tips: [
@@ -494,8 +494,8 @@
       story: [
         ['…In my grandfather\'s day, no smoke on the crater. Quiet mountain.'],
         ['The day the mountain woke, the shafts shook. …Came out, and there were Ogres.'],
-        ['Pass the trial and fire won\'t beat you. …So the Queen said.'],
-        ['…Word of you\'s reached the deepest shafts. They say the Queen\'s pleased.'],
+        ["Coach says the target goes up by 20 watts each minute."],
+        ["Word of your ride has even reached us down here."],
       ],
       tips: [
         ['…Dig, rest. Dig, rest. Grudge the rest and your arms die.'],

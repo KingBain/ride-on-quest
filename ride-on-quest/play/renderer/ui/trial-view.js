@@ -28,7 +28,7 @@
     q('.giveup').onclick = () => { if (!ended) onEvents(TL.giveUp(tr)); };   // タッチの画面（Enter の代わり）
     const queen = q('.queen img');
     // 女王のポーズ（仮のドット絵には1つしかないので、今は向きを変えない）。sec 秒たったら stand に戻す（0 なら戻さない）
-    const setPose = (p, sec = 0) => { U.setSprite(queen, 'queen', 'front', 0, 1.2); poseT = sec; };
+    const setPose = (p, sec = 0) => { U.setSprite(queen, 'coach', 'front', 0, 1.2); poseT = sec; };
     let stopType = null;
     // スマホの縦では話の窓を 3 行までずつ。超える分は、次に話す行として前に入れる（2026-11-09 試走 指摘 7・判断 67A。U.talkPages）
     const say = text => {
@@ -48,12 +48,19 @@
 
     function onEvents(evs) {
       for (const e of evs) {
-        if (e.type === 'rampStart') { lines = []; const n = say(t('trial.start')); setPose('talk', 4 + (n - 1) * LINE_SEC); setTimeout(() => { if (!ended) q('.trial').classList.add('queen-gone'); }, (4 + (n - 1) * LINE_SEC) * 1000); }   // 試練が始まったら、上の女王（絵と窓）は消える（2026-10-26 ユーザー判断。開始のひとことが読めるよう 4 秒あとに。スマホの縦で窓が 2 つ以上なら、最後の窓も 4 秒読めるまで）
+        if (e.type === 'rampStart') { lines = []; const n = say(t('trial.start')); setPose('talk', 4 + (n - 1) * LINE_SEC); setTimeout(() => { if (!ended && screen.contains(queen)) q('.trial').classList.add('queen-gone'); }, (4 + (n - 1) * LINE_SEC) * 1000); }   // 試練が始まったら、上の女王（絵と窓）は消える（2026-10-26 ユーザー判断。開始のひとことが読めるよう 4 秒あとに。スマホの縦で窓が 2 つ以上なら、最後の窓も 4 秒読めるまで）
         else if (e.type === 'level' && e.cheer) { setPose('cheer', 3); say(e.cheer); }
         else if (e.type === 'done') done(e);
       }
     }
+    let cooldown = 0;
     function done(e) {
+      const clock = U.el('div', 'coach-clock');
+      if (root.RQ.montreal && e.ftp) {
+        cooldown = 120;
+        q('.talk').appendChild(clock);
+        clock.textContent = t('trial.cool', { left: U.mmss(cooldown) });
+      }
       ended = true; q('.trial').classList.remove('queen-gone');   // 試練が終わったら、女王が出てくる
       q('.trial').classList.add('done');   // 結果の窓が出ている印（phone.css：スマホではこの間、走行データ・地図・速度計・ペースメーカーの窓を隠す。2026-11-10 窓口）
       TR.setGrade(0);
@@ -88,11 +95,20 @@
     draw();
     return {
       kind: 'trial',
+      // Let the cadence failure timer finish even when the bike stops.
+      keepClock: () => tr.phase === 'ramp' || cooldown > 0,
+      holding: () => ended && cooldown <= 0,
       pace: () => ({ target: tr.target, level: tr.phase === 'warmup' ? 0 : tr.level, done: tr.phase === 'done' }),   // ペースメーカー（pacemaker.js）に渡す。見た目だけ
       lapKind: () => tr.phase === 'warmup' ? 'field' : 'trial',   // 記録のラップ：ウォームアップと、ランプ
       left: () => tr.phase === 'ramp' ? TL.STEP_SEC - (tr.t % TL.STEP_SEC) : tr.phase === 'warmup' ? TL.WARM_SEC - tr.t : null,   // 走行データの残り時間（つぎの段まで）
       tick(dt) {
-        if (ended) return;
+        if (ended) {
+          if (cooldown > 0) {
+            cooldown = Math.max(0, cooldown - dt);
+            q('.coach-clock').textContent = cooldown ? t('trial.cool', { left: U.mmss(Math.ceil(cooldown)) }) : '';
+          }
+          return;
+        }
         TR.setGrade(0);   // 試練だけはギアで合わせる（ERG にしない）
         onEvents(TL.step(tr, dt, { power: S.power, cad: S.cad }));
         if (!ended && (lineT += dt) >= LINE_SEC && lines.length) say(lines.shift());

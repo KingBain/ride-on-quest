@@ -122,6 +122,7 @@ function boot() {
     city.seasonSettings($('#settings .box'), settings, saveSettings);
     city.applySettings(settings);
   }
+  $('#level-ftp').checked = settings.levelFtp !== false;
   $('#photos').checked = settings.photos !== false;
   $('#player-name').value = settings.playerName;
   // 名前の欄（2026-11-11 見直し A6）：ゴースト共有サーバーと同じ確かめ（renderer/game/namecheck.js）をその場でして、通らない名前は知らせて保存しない（前の名前のまま）。
@@ -165,14 +166,14 @@ function boot() {
     if (settings[k] && !D.HERO_PLAY.includes(settings[k])) settings[k] = D.HERO_PLAY[0];
   }
   function saveSettings() {
-    Object.assign(settings, { ftp: +$('#ftp').value, hrMax: +$('#hr-max').value || 185, difficulty: $('#difficulty').value, weekGoal: $('#week-goal').value, gfx: $('#gfx').value, photos: $('#photos').checked, effect: +$('#effect').value, dots: +$('#dots').value, playerName: nameNow(), ghostApi: RQ.shareCore.baseUrl($('#share-url').value) || '', shareUrl: RQ.shareCore.baseUrl($('#share-url').value) || '', shareAuto: $('#share-auto').checked, reportMode: $('#report-mode').value === 'server' ? 'server' : 'local',
+    Object.assign(settings, { levelFtp: $('#level-ftp').checked, ftp: +$('#ftp').value, hrMax: +$('#hr-max').value || 185, difficulty: $('#difficulty').value, weekGoal: $('#week-goal').value, gfx: $('#gfx').value, photos: $('#photos').checked, effect: +$('#effect').value, dots: +$('#dots').value, playerName: nameNow(), ghostApi: RQ.shareCore.baseUrl($('#share-url').value) || '', shareUrl: RQ.shareCore.baseUrl($('#share-url').value) || '', shareAuto: $('#share-auto').checked, reportMode: $('#report-mode').value === 'server' ? 'server' : 'local',
       bgmVol: +$('#bgm-vol').value, sfxVol: +$('#sfx-vol').value, bgmOn: $('#bgm-on').checked, sfxOn: $('#sfx-on').checked, sfxType: $('#sfx-type').checked, sfxCue: $('#sfx-cue').checked, ergOn: $('#erg-on').checked });
     if (city) city.applySettings(settings);
     saveJSON(SETTINGS_KEY, settings);
     RQ.music.setVolumes(settings); RQ.sfx.setOptions(settings);
   }
   $('#report-mode').value = settings.reportMode === 'server' ? 'server' : 'local';
-  $('#report-mode').onchange = $('#share-url').onchange = $('#share-auto').onchange = $('#player-name').onchange = $('#week-goal').onchange = $('#gfx').onchange = $('#photos').onchange = $('#hr-max').onchange = $('#ftp').onchange = $('#difficulty').onchange = $('#effect').onchange = $('#dots').onchange = $('#bgm-vol').onchange = $('#sfx-vol').onchange = $('#bgm-on').onchange = $('#sfx-on').onchange = $('#sfx-type').onchange = $('#sfx-cue').onchange = saveSettings;
+  $('#level-ftp').onchange = $('#report-mode').onchange = $('#share-url').onchange = $('#share-auto').onchange = $('#player-name').onchange = $('#week-goal').onchange = $('#gfx').onchange = $('#photos').onchange = $('#hr-max').onchange = $('#ftp').onchange = $('#difficulty').onchange = $('#effect').onchange = $('#dots').onchange = $('#bgm-vol').onchange = $('#sfx-vol').onchange = $('#bgm-on').onchange = $('#sfx-on').onchange = $('#sfx-type').onchange = $('#sfx-cue').onchange = saveSettings;
   $('#erg-on').onchange = () => { saveSettings(); TR.note('ergMode', settings.ergOn ? 'on' : 'off'); showErgBtn(); };
   $('#mass').onchange = () => { const v = +$('#mass').value; if (v > 0) settings.rider = Math.round(RQ.units.massKg(v) * 10) / 10; saveSettings(); };
   $('#units').onchange = () => { settings.units = $('#units').value; unitsNow(); showUnits(); saveSettings(); };
@@ -834,7 +835,7 @@ function boot() {
     const BG = RQ.badges, st = BG.load(saveMap.badges(loadJSON(BADGE_KEY, null))), recs = loadJSON(RECORD_KEY, []);
     const p = BG.progress(st, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
     const wrap = el('div', 'select collection badges');
-    const hidden = city ? ['legend', 'trial', 'race3', 'ftpUp', ...(city.tour ? [] : ['island'])] : [];
+    const hidden = city ? ['legend', 'race3', ...(city.tour ? [] : ['island', 'trial', 'ftpUp'])] : [];
     const available = BG.BADGES.filter(b => !hidden.includes(b.id));
     const count = t('badge.count', { got: available.filter(b => st.got[b.id]).length, all: available.length });
     if (!city) wrap.appendChild(el('h2', null, t('badge.title') + ' ' + count));
@@ -893,6 +894,8 @@ function boot() {
   // o.host：走っている途中にコースを替える窓（openCourseSwitch）。画面は替えず、host に同じカード・回り方・ページを出し、o.onPick(courseId, side)・o.onBack()
   function cityMenu(host, page, options = {}) {
     RQ.montrealMenu({
+      trial: city.tour && courseOf('mountain') ? pickTrialHero : null,
+      history: loadJSON(FTP_KEY, []),
       host, page, settings, minutes: minutesRow, badges: showBadges, race: city.tour ? showRace : null,
       save: () => saveJSON(SETTINGS_KEY, settings),
       back: options.onBack,
@@ -1207,7 +1210,7 @@ function boot() {
       if (settings.shareUrl && settings.shareAuto !== false && RQ.platform.shareUpload) RQ.platform.shareUpload({ url: settings.shareUrl, ghost: g }).catch(() => {});
     } catch (e) { console.warn('レースの記録を保存できなかった', e); }
     const list = RC.results(field, { name: playerName(), time, hero: rs.heroId });
-    const king = rank === 1 ? t('race.king1') : rank <= 3 ? t('race.kingPodium', { place: ordinal(rank) }) : t('race.kingRest', { place: ordinal(rank) });
+    const king = diff != null && diff <= -1 ? t('coach.pb', { seconds: Math.round(-diff) }) : rank === 1 ? t('race.king1') : rank <= 3 ? t('race.kingPodium', { place: ordinal(rank) }) : t('race.kingRest', { place: ordinal(rank) });
     screen.innerHTML = '';
     U.setBg('islandMap');
     const wrap = el('div', 'select race-result');
@@ -1328,7 +1331,7 @@ function boot() {
   // 試練の前に挑む主人公を選ぶ（2026-10-28 ユーザー判断。前は選ぶ画面がなく、走る主人公が設定の rideHero のままだった）。
   // 選んだ主人公で走り、ペースメーカーにはその職業を並べず、試練のあとの1戦と、続けて走る旅の最初の候補もその主人公
   function pickTrialHero() {
-    if (city) return;
+    if (city) return healthNotice('rq.healthTrialSeen', () => askTrainer(() => showTrial(settings.rideHero)));
     if (screen.querySelector('.hero-pick')) return;
     healthNotice('rq.healthTrialSeen', pickTrialHero2);   // 試練の前の健康の注意（最初の 1 回。H1）。見たことがあれば、すぐ選ぶ窓へ
   }
@@ -1356,17 +1359,24 @@ function boot() {
     (canBt ? box.querySelector('.ask-connect') : s).focus();
   }
   function showTrial(heroId = settings.trialHero) {
-    if (city) return;
+    if (city && !courseOf('mountain')) return;
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
     leaveRun(); hourReset();
     if (RQ.platform.hideNote) RQ.platform.hideNote();   // 案内の帯を閉じる（B10）
     trialHero = D.HEROES[heroId] ? heroId : D.HERO_ORDER[0];
     trialOn = true; trialInfo = null; rec = newRec();
     outing = { parts: [], hero: trialHero, course: 'trial' }; newOutingTalks();   // 試練のあと続けて走っても、記録・FIT・まとめは1つ（2026-10-28 ユーザー判断）
-    const want = U.pick(TRIAL_STARTS), ring = new Set(TRIAL_RING.map(n => net.byName.get(n))), dirs = RQ.roadnet.followDirs(net, TRIAL_RING, '北風泊');
-    const [pr, pc] = RQ.mapData.places[want], near = RQ.roadnet.positionNear(net, pr, pc, ring);
-    trialStart = { name: want, road: near.road, dir: dirs.get(near.road), s: near.s };
-    world = RQ.world.create(screen, { net, start: trialStart, heroId: trialHero, dots: dotsNow(), force: ring, quiet: true, pace: () => view && view.pace && view.pace() });   // 試練のペースメーカー（NPC が横を走る。見た目だけ）
+    let ring = null, plan = null;
+    if (city) {
+      const climb = courseOf('mountain');
+      trialStart = { ...RQ.roadnet.courseStart(net, climb, 'right'), name: climb.labels[0] };
+      plan = RQ.roadnet.coursePlan(net, climb, 'right');
+    } else {
+      const want = U.pick(TRIAL_STARTS); ring = new Set(TRIAL_RING.map(n => net.byName.get(n))); const dirs = RQ.roadnet.followDirs(net, TRIAL_RING, '北風泊');
+      const [pr, pc] = RQ.mapData.places[want], near = RQ.roadnet.positionNear(net, pr, pc, ring);
+      trialStart = { name: want, road: near.road, dir: dirs.get(near.road), s: near.s };
+    }
+    world = RQ.world.create(screen, { net, start: trialStart, plan, cyclist: city ? settings.cyclist : null, heroId: trialHero, dots: dotsNow(), force: ring, quiet: true, pace: city ? null : () => view && view.pace && view.pace() });   // 試練のペースメーカー（NPC が横を走る。見た目だけ）
     view = RQ.views.trial(world.layer, {
       onWorld: true,
       onDone(ftp, tr) {
@@ -1378,7 +1388,7 @@ function boot() {
           saveJSON(FTP_KEY, hist.slice(0, 50));
         }
         trialInfo = { ftp, prevFtp, best1: tr && tr.best1, level: tr && tr.level };
-        if (ftp) trialBattle(); else finishTrial();   // 新しい FTP にしたら、そのまま1戦（「記録しないで戻る」・測れなかったときは戦わずにまとめへ）
+        if (ftp && !city) trialBattle(); else finishTrial();   // 新しい FTP にしたら、そのまま1戦（「記録しないで戻る」・測れなかったときは戦わずにまとめへ）
 
       },
     });
@@ -1407,7 +1417,7 @@ function boot() {
   }
   function finishTrial() {
     trialOn = false; TR.setGrade(0);
-    const info = trialInfo || {}, course = { name: I18N.n(TRIAL_NAME) };
+    const info = trialInfo || {}, course = { name: city ? t('coach.mountain') : I18N.n(TRIAL_NAME) };
     const btRow = trialBattleRows();
     if (!rec || rec.samples.length < 1) { rec = null; endWorld(); return showSelect(); }
     showReport({
@@ -1703,13 +1713,17 @@ function boot() {
   // o.sub・o.king・o.stravaText はトレーニングの計算結果 t を受け取る関数
   // 勲章（2026-10-24 ユーザー判断。renderer/game/badges.js）：まとめのたびに、その回のことを足して数え、新しく取った勲章の ID を返す。
   // その回のこと：o.facts（旅・試練・レース・島一周）と、記録から分かること（秒・獲得標高・通った道）
+  // A test's save/keep decision always wins over level rewards.
+  function levelReward(o, up) {
+    return settings.levelFtp !== false && o.course !== 'trial' ? up.ftpUp : 0;
+  }
   function badgesAfter(o, tr, recs, up, preview = false) {
     try {
       const smp = rec.samples, roads = {};
       let gain = 0; smp.forEach((x, i) => { if (i && x.alt != null && smp[i - 1].alt != null) gain += Math.max(0, x.alt - smp[i - 1].alt); });
       for (const x of smp) if (x.rd != null) { const r = roads[x.rd] || (roads[x.rd] = { lo: Infinity, hi: -Infinity }); r.lo = Math.min(r.lo, x.rs); r.hi = Math.max(r.hi, x.rs); }
       const done = Object.entries(roads).filter(([i, r]) => net.roads[i] && r.hi - r.lo >= net.roads[i].len * 0.6).map(([i]) => saveMap.ids[i]);   // 道の6割以上を通った道
-      const facts = { ...(o.facts || {}), sec: tr.sec, gain, roads: done, ftpUp: !!((o.facts || {}).ftpUp || up.ups) };
+      const facts = { ...(o.facts || {}), sec: tr.sec, gain, roads: done, ftpUp: !!((o.facts || {}).ftpUp || levelReward(o, up)) };
       const r = RQ.badges.update(saveMap.badges(loadJSON(BADGE_KEY, null)), facts, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
       if (!preview) saveJSON(BADGE_KEY, r.state);
       return r.fresh;
@@ -1749,12 +1763,25 @@ function boot() {
     const pl = loadJSON(PLAYER_KEY, { xp: 0 }), up = RQ.progress.addXp(pl.xp, tr.tss);
     saveJSON(PLAYER_KEY, { xp: up.xp });
     let king = o.king(tr);
+    if (city && (o.story?.kind === 'ride' || (o.story?.kind === 'race' && !o.story.race))) {
+      const week = RQ.habit.week(recs), goal = RQ.habit.goalOf(settings.weekGoal);
+      if (goal) {
+        const left = goal.n - (goal.kind === 'c' ? week.n : week.min);
+        king = left <= 0 ? t('coach.goal') : goal.kind === 'c'
+          ? t('coach.rides', { n: week.n, left }) : t('coach.minutes', { left });
+      }
+    }
     if (o.feltD != null) {   // きつさで FTP を変える（まとめの計算は、走ったときの FTP のまま）
       const el = $('#ftp'), n = Math.max(+el.min || 50, Math.min(+el.max || 500, U.ftp() + o.feltD * FTP_STEP));
       if (n !== U.ftp()) { el.value = n; saveSettings(); king += t('feel.ftp', { ftp: n }); } else king += t('feel.ftpSame', { ftp: n });
     }
     if (up.ups || o.levelUp) RQ.sfx.play('levelup', 0.6);   // キャラクターかプレイヤーのレベルが上がった
-    if (up.ups) { $('#ftp').value = U.ftp() + up.ftpUp; saveSettings(); king += t('up.player', { lv: up.level, up: up.ftpUp, ftp: U.ftp() }); }
+    const reward = levelReward(o, up);
+    if (reward) {
+      $('#ftp').value = U.ftp() + reward;
+      saveSettings();
+      king += t('up.player', { lv: up.level, up: reward, ftp: U.ftp() });
+    } else if (up.ups) king += t('up.levelOnly', { lv: up.level });
     const game = [...o.game, [t('rep.player'), t('rep.playerRow', { lv: up.level, xp: Math.round(tr.tss), next: RQ.progress.toNext(up.xp) })]];
     const hl = habitLine(); if (hl) game.push(['', hl]);   // 今週の回数と分、続けた日数
     { const nb = badgesAfter(o, tr, recs, up); if (nb.length) game.push([t('badge.new'), nb.map(id => `${RQ.badges.BADGES.find(b => b.id === id).sym} ${t('badge.' + id)}`).join('　')]); }   // 新しく取った勲章
@@ -1898,7 +1925,7 @@ function boot() {
     const dt = real * (window.__rq.timeScale || 1);
     v = RQ.phys.physStep(v, S.power, S.grade, RQ.ui.massKg(), real);
     if (S.power > 0) v = Math.max(v, D.TUNE.minKmh / 3.6);   // 漕いでいる間は最低 1 km/h
-    if ((run || rideS || trialOn) && !(rideS && rideS.race) && !paused) {
+    if ((run || rideS || trialOn) && !view?.keepClock?.() && !(rideS && rideS.race) && !paused) {
       const hi = world?.hudInfo() || view?.hudInfo?.();
       still = RQ.phys.stoppedSeconds(still, real, S.power, hi ? hi.v : v);
       const was = autoPaused; autoPaused = still >= AUTO_PAUSE;

@@ -34,7 +34,7 @@
             <div class="chart-title sm">${t('sum.weekTss')}</div><div class="fit-weeks"></div></div>` : ''}
         </div>
         <div class="game-row">${o.game.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div>
-        ${o.king ? `<div class="king">${t('sum.king', { who: root.RQ.i18n.cap(root.RQ.data.WORLD.queen), text: o.king })}</div>` : ''}
+        ${o.king ? `<div class="king"><img class="pixel coach-icon" alt="" src="${root.RQ.sprites.get('coach').url}">${t('sum.king', { who: root.RQ.i18n.cap(root.RQ.data.WORLD.queen), text: o.king })}</div>` : ''}
         <div class="saved hint" hidden></div>
         <div class="fit-row" hidden><span class="fit-msg"></span></div>
         <div class="photo-row hint" hidden></div>

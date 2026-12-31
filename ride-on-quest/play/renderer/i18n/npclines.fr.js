@@ -91,7 +91,7 @@
       ],
       story: [
         ["Mamie dit qu’avant, le volcan ne se fâchait jamais."],
-        ["La reine cherche quelqu’un de fort.", "Hé, c’est toi?"],
+        ["Le coach cherche un partenaire de montée.", "Hé, c’est toi?"],
         ["Le cycliste de légende file vite! On fait la course?"],
       ],
       tips: [
@@ -119,7 +119,7 @@
       ],
       story: [
         ["Fff!", "＃Le chat se hérisse face au volcan. Quelque chose approche."],
-        ["Mraou.", "＃Sur son collier, le blason de la reine?"],
+        ["Mraou.", "＃Un petit vélo sur le collier!"],
       ],
       tips: [
         ["Mrr.", "＃Le chat file, s’arrête et fait sa toilette. Vive les pauses!"],
@@ -139,10 +139,10 @@
         ["Le vent tourne. Chaque jour, l’île change de visage."],
       ],
       story: [
-        ["Jadis l’île était verte. Le volcan dormait et la reine régnait en paix."],
-        ["La reine éprouve les plus forts pour trouver qui affrontera le roi ogre."],
-        ["Toute l’île parle de toi. La reine s’en réjouira."],
-        ["La reine promet la bénédiction de l’île de Feu à qui réussira son épreuve."],
+        ["Le club se réunissait au pied du mont Royal."],
+        ["Le coach organise le test progressif sur la montagne."],
+        ["Tout le club a entendu parler de ta sortie."],
+        ["Ta meilleure minute pendant les paliers compte."],
       ],
       tips: [
         ["Après l’effort, pédale tout doucement. Écoute tes aînés."],
@@ -153,7 +153,7 @@
         ["Le repos aussi compte. Moi, je m’entraîne chaque après-midi à la sieste."],
         ["Eau et boulettes de riz pour la route. N’attends pas la faim."],
         ["Qui admire le paysage ira jusqu’au bout."],
-        ["La reine conseille de refaire parfois l’épreuve pour adapter les combats à ta force."],
+        ["Refais le test FTP pour ajuster les cibles de combat."],
       ],
     },
     oldknight: {
@@ -170,7 +170,7 @@
         ["Sa Majesté cherche un héros. Mes jambes ne suffisent plus."],
         ["Trois défaites devant la porte. Les jambes du roi ogre brûlent comme le feu."],
         ["Plus le combat dure, plus le roi ogre se renforce.", "Frappe vite. Souviens-t’en."],
-        ["La reine dit : « Tant que le cratère brûle, le roi reviendra. Entraîne-toi sans relâche. »"],
+        ["Le coach connaît chaque virage de la montée."],
       ],
       tips: [
         ["Charge, replie-toi, recommence. Ne crains pas la retraite."],
@@ -198,8 +198,8 @@
       ],
       story: [
         ["Seule la réussite de l’épreuve donne la bénédiction de l’île de Feu."],
-        ["La reine semblait si heureuse en parlant de toi!"],
-        ["La reine croit que tu pourrais être le cycliste de légende."],
+        ["Le coach parlait de tes progrès."],
+        ["Le coach pense que tu pourrais mener le groupe."],
       ],
       tips: [
         ["Après l’effort, retrouve le calme de la source."],
@@ -210,7 +210,7 @@
         ["Repose-toi sans remords. Cela fait partie de l’entraînement."],
         ["Bois avant la soif, secret des longues routes."],
         ["Après la sortie, mange et dors bien."],
-        ["La reine recommande de bien dormir et manger avant l’épreuve."],
+        ["Le coach réserve les cinq premières minutes à l’échauffement."],
       ],
     },
     alchemist: {
@@ -277,7 +277,7 @@
         ["Les pêcheurs m’ont appris un air sur le vent dans les filets."],
       ],
       story: [
-        ["Un vieil air raconte la reine, l’île verte et le volcan endormi."],
+        ["♪ Du canal au sommet de la montagne…"],
         ["Un jour, le volcan s’éveilla et les ogres sortirent de la lave. Triste refrain…"],
         ["Le roi ogre voudrait tout le feu pour lui. Quel sujet de chanson!"],
       ],
@@ -356,7 +356,7 @@
         ["Depuis la construction du château, même le large se trouble.", "J’ai un peu peur de plonger."],
         ["L’épreuve donne la bénédiction de l’île!", "Plus forte que les dieux marins?"],
         ["Depuis la mer, on a vu les flammes rouges des trois assauts!"],
-        ["La reine a parlé du cycliste de légende!", "C’est toi, hein?"],
+        ["Le coach dit que tu es le cycliste à suivre!", "C’est toi, hein?"],
       ],
       tips: [
         ["Plonge, remonte, respire. Après l’effort, reprends ton souffle!"],
@@ -380,7 +380,7 @@
         ["Le vent tourne à l’ouest. Garde des forces pour le retour."],
       ],
       story: [
-        ["Un jour, la reine est venue au phare.", "« Accorde la bénédiction à qui réussit mon épreuve. »"],
+        ["Le coach est passé au phare.", "« À bientôt au centre-ville! »"],
         ["Comme ma lampe, le roi revient tant que le cratère brûle.", "Un feu éternel fait peur."],
         ["J’ai levé la lampe pendant les assauts des chevaliers.", "Trois fois elle a guidé leur retour."],
         ["Du phare, je vois le palais. On y parle de toi."],
@@ -408,7 +408,7 @@
       ],
       story: [
         ["La forêt était plus verte quand le volcan dormait."],
-        ["La reine cherche quelqu’un de plus efficace que toutes mes herbes."],
+        ["Le coach cherche un cycliste au rythme régulier."],
         ["Toute la forêt sait que le roi renaît du feu du cratère."],
         ["L’astronome a prédit la venue du cycliste de légende. Serait-ce toi?"],
       ],
@@ -460,7 +460,7 @@
         ["Tu sens la chaleur du sol? Le volcan respire."],
       ],
       story: [
-        ["Jadis, le dieu dormait et la reine régnait sur une île verdoyante."],
+        ["Bien avant la création du club, on roulait ensemble ici."],
         ["Le dieu s’éveilla et les ogres jaillirent avec la lave."],
         ["Qui réussit l’épreuve reçoit aussi la bénédiction du dieu."],
         ["Sa Majesté se réjouit. Elle croit reconnaître le cycliste de légende."],
@@ -490,8 +490,8 @@
       story: [
         ["Du temps de mon grand-père, pas de fumée. Montagne calme."],
         ["Au réveil du volcan, les galeries ont tremblé. Dehors, des ogres."],
-        ["Réussis l’épreuve et tu résisteras au feu. Parole de reine."],
-        ["On parle de toi au fond des galeries. La reine est contente."],
+        ["La cible augmente de 20 watts par minute, selon le coach."],
+        ["Même ici, on parle de ta sortie."],
       ],
       tips: [
         ["Creuse, repose-toi. Sans repos, plus de bras."],
