@@ -17,6 +17,10 @@
     { id: 'boss10', g: 'story', sym: '♛', need: 10 },
     { id: 'heroes4', g: 'story', sym: '☗', need: 4 },
     { id: 'legend', g: 'story', sym: '✦' },
+    { id: 'hunt1', g: 'battle', sym: '✧', need: 1 },
+    { id: 'hunt6', g: 'battle', sym: '✦', need: 6 },
+    { id: 'hunt18', g: 'battle', sym: '✶', need: 18 },
+    { id: 'hunt36', g: 'battle', sym: '♛', need: 36 },
     { id: 'crit100', g: 'battle', sym: '★', need: 100 },
     { id: 'crit1000', g: 'battle', sym: '★', need: 1000 },
     { id: 'star1000', g: 'battle', sym: '☆', need: 1000 },
@@ -24,6 +28,7 @@
     { id: 'elite', g: 'battle', sym: '⚔' },
     { id: 'trial', g: 'train', sym: '♕' },
     { id: 'ftpUp', g: 'train', sym: '↑' },
+    { id: 'ride5', g: 'train', sym: '◷' },
     { id: 'ride2h', g: 'train', sym: '◷', need: 120 },
     { id: 'km100', g: 'train', sym: '∞', need: 100 },
     { id: 'km1000', g: 'train', sym: '∞', need: 1000 },
@@ -33,7 +38,7 @@
     { id: 'race3', g: 'isle', sym: '⚐', need: 3 },
   ];
   const GROUPS = ['keep', 'story', 'battle', 'train', 'isle'];
-  const newState = () => ({ got: {}, c: { crits: 0, stars: 0, bossWins: 0, eliteWins: 0, heroes: [], roads: [], gain: 0 } });
+  const newState = () => ({ got: {}, c: { monsters: [], crits: 0, stars: 0, bossWins: 0, eliteWins: 0, heroes: [], roads: [], gain: 0 } });
   const load = st => { const s = newState(); if (st) { Object.assign(s.got, st.got || {}); Object.assign(s.c, st.c || {}); } return s; };
 
   const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -58,6 +63,7 @@
   function progress(st, recs, { goal = null, roadsTotal = Infinity, now = new Date() } = {}) {
     const r = fromRecs(recs), gw = goalWeeks(recs, goal, now), c = st.c;
     return {
+      hunt1: c.monsters.length, hunt6: c.monsters.length, hunt18: c.monsters.length, hunt36: c.monsters.length,
       streak3: H.streak(recs, now), streak7: H.streak(recs, now), streak30: H.streak(recs, now), goal4: gw.run, goal1: gw.any ? 1 : 0,
       boss10: c.bossWins, boss1: c.bossWins, heroes4: c.heroes.length, crit100: c.crits, crit1000: c.crits, star1000: c.stars, elite: c.eliteWins,
       ride2h: r.maxMin, km100: r.km, km1000: r.km, gain10k: c.gain, allRoads: c.roads.length,
@@ -67,15 +73,17 @@
   // まとめのたびに呼ぶ。facts を数に足し、新しく取れた勲章の ID を返す（取った日も state に入れる）
   function update(st0, facts, recs, { goal = null, roadsTotal = Infinity, now = new Date() } = {}) {
     const st = load(st0), c = st.c, f = facts || {};
+    c.monsters = [...new Set([...c.monsters, ...(f.monsters || [])])];
     c.crits += f.crits || 0; c.stars += f.stars || 0; c.bossWins += f.bossWins || 0; c.eliteWins += f.eliteWins || 0; c.gain += f.gain || 0;
     for (const h of f.heroes || []) if (!c.heroes.includes(h)) c.heroes.push(h);
-    if (f.roads && f.roads.length) { const set = new Set(c.roads); for (const x of f.roads) set.add(x); c.roads = [...set].sort((a, b) => a - b); }
+    if (f.roads && f.roads.length) { const set = new Set(c.roads); for (const x of f.roads) set.add(x); c.roads = [...set].sort(); }
     const p = progress(st, recs, { goal, roadsTotal, now });
     const ok = {
+      hunt1: p.hunt1 >= 1, hunt6: p.hunt6 >= 6, hunt18: p.hunt18 >= 18, hunt36: p.hunt36 >= 36,
       streak3: p.streak3 >= 3, streak7: p.streak7 >= 7, streak30: p.streak30 >= 30, goal1: p.goal1 > 0, goal4: p.goal4 >= 4,
       quest1: !!f.questDone, boss1: c.bossWins >= 1, boss10: c.bossWins >= 10, heroes4: c.heroes.length >= 4, legend: !!f.legend,
       crit100: c.crits >= 100, crit1000: c.crits >= 1000, star1000: c.stars >= 1000, perfect: !!f.perfect, elite: c.eliteWins >= 1,
-      trial: !!f.trial, ftpUp: !!f.ftpUp, ride2h: p.ride2h >= 120 || (f.sec || 0) >= 7200, km100: p.km100 >= 100, km1000: p.km1000 >= 1000,
+      ride5: !!f.freeRide && f.sec >= 300, trial: !!f.trial, ftpUp: !!f.ftpUp, ride2h: p.ride2h >= 120 || (f.sec || 0) >= 7200, km100: p.km100 >= 100, km1000: p.km1000 >= 1000,
       gain10k: c.gain >= 10000, island: !!f.islandLoop, allRoads: c.roads.length >= roadsTotal, race3: f.raceRank != null && f.raceRank <= 3,
     };
     const day = f.day || H.dayKey(now), fresh = [];

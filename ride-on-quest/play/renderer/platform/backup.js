@@ -35,17 +35,18 @@
 
   // ファイルの文字を読む。違う形・版なら、遊ぶ人に見せる理由つきの Error
   function parse(text) {
-    if (typeof text !== 'string' || !text.length) throw new Error('ファイルが空です');
-    if (text.length > MAX_BYTES) throw new Error('ファイルが大きすぎます');
+    const message = (key, vars) => root.RQ?.i18n?.t('backup.' + key, vars) || 'Invalid save file';
+    if (typeof text !== 'string' || !text.length) throw new Error(message('empty'));
+    if (text.length > MAX_BYTES) throw new Error(message('large'));
     let o;
-    try { o = JSON.parse(text); } catch (_) { throw new Error('Ride on Quest の記録のファイルではありません'); }
-    if (!isObj(o) || o.format !== FORMAT) throw new Error('Ride on Quest の記録のファイルではありません');
-    if (o.v !== V) throw new Error(`記録の版が違います（ファイル：${o.v}、このゲーム：${V}）`);
+    try { o = JSON.parse(text); } catch (_) { throw new Error(message('invalid')); }
+    if (!isObj(o) || o.format !== FORMAT) throw new Error(message('invalid'));
+    if (o.v !== V) throw new Error(message('version', { file: o.v, game: V }));
     const d = o.data;
-    if (!isObj(d) || !isObj(d.ls) || !Array.isArray(d.ghosts)) throw new Error('記録のファイルが壊れています');
+    if (!isObj(d) || !isObj(d.ls) || !Array.isArray(d.ghosts)) throw new Error(message('corrupt'));
     const ls = {};
     for (const [k, v] of Object.entries(d.ls)) {
-      if (!k.startsWith(PREFIX) || typeof v !== 'string') throw new Error('記録のファイルが壊れています');
+      if (!k.startsWith(PREFIX) || typeof v !== 'string') throw new Error(message('corrupt'));
       if (own(k)) ls[k] = v;
     }
     return { ls, ghosts: d.ghosts.filter(goodGhost), shareKeys: isObj(d.shareKeys) ? d.shareKeys : null, created: o.created || '', from: o.from || '' };

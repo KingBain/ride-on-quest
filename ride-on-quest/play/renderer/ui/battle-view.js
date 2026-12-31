@@ -57,15 +57,15 @@
       screen.querySelectorAll('.d1').forEach(d => { d.style.clipPath = `inset(${top.toFixed(3)}em 0 ${bot.toFixed(3)}em 0)`; });
     })();
     const line = q('.say'), foesBox = q('.foes'), arena = q('.arena'), heroBox = q('.hero-side'), heroImg = q('.hero-side img');
-    // 主人公のポーズ：ready（構え）・step（踏み込み）・swing（振り抜き）・hurt（よろけ）。戦闘ポーズの絵が無ければ、右向きの立ち（0）と歩き（1）
-    const heroArt = root.RQ.heroArt && root.RQ.heroArt[setup.heroId], hasBattle = !!(heroArt && heroArt.battle);
-    const POSE = hasBattle ? { ready: ['battle', 0], step: ['battle', 1], swing: ['battle', 2], hurt: ['battle', 3] } : { ready: ['side', 0], step: ['side', 1], swing: ['side', 1], hurt: ['side', 0] };
-    // 守り（敵の攻撃を弾き返す）：防御のコマ（heroArt の guard。2026-10-25 窓口：あとで Gemini で描く）があればそれ、無ければ構え
-    POSE.guard = heroArt && heroArt.guard ? ['guard', 0] : POSE.ready;
+    const rider = root.RQ.cyclists.resolve(opts.cyclist, setup.heroId);
+    const artId = rider.sprite;
+    heroImg.alt = rider.name;
+    const POSE = { ready: ['battle', 0], step: ['battle', 1], swing: ['battle', 2],
+      hurt: ['battle', 3], guard: ['guard', 0] };
     let heroPose = '';
-    const setHero = k => { if (k !== heroPose) { heroPose = k; U.setSprite(heroImg, setup.heroId, POSE[k][0], POSE[k][1], HERO_UNIT); } };
+    const setHero = k => { if (k !== heroPose) { heroPose = k; U.setSprite(heroImg, artId, POSE[k][0], POSE[k][1], HERO_UNIT); } };
     setHero('ready');
-    Object.values(POSE).forEach(([v, f]) => { const u = RQ.sprites.get(setup.heroId, v, f).url; if (u) new Image().src = u; });   // ほかのコマの絵も先に読んでおく（初めて出すコマで、絵が届くまで前のコマのまま見えて、射る・突きのコマが抜けた。2026-10-27）
+    Object.values(POSE).forEach(([v, f]) => { const u = RQ.sprites.get(artId, v, f).url; if (u) new Image().src = u; });   // ほかのコマの絵も先に読んでおく（初めて出すコマで、絵が届くまで前のコマのまま見えて、射る・突きのコマが抜けた。2026-10-27）
     const skill = D.SKILLS[setup.heroId] || D.SKILLS.warrior;
     let busyUntil = 0;   // 必殺技・反撃を見せている間は、通常攻撃を出さない（ms）
     let foeEls = [];   // 今のウェーブの敵（b.foes の番号 → 要素）
@@ -76,7 +76,7 @@
       foesBox.className = 'foes' + (small ? ' trio' : '');
       const base = b.foes.findIndex(f => f.wave === w);
       ids.forEach((id, k) => {
-        const el = U.el('div', 'foe shadow'), img = U.el('img'); img.alt = ''; el.appendChild(img); foesBox.appendChild(el);
+        const el = U.el('div', 'foe shadow'), img = U.el('img'); img.alt = D.ENEMIES[id].n; el.appendChild(img); foesBox.appendChild(el);
         el.dataset.id = id;   // 飛び道具（D.ENEMIES の shot）を引くため
         U.setSprite(img, id, 'left', 0, small ? UNIT_SMALL : UNIT);   // 左向き（絵が届くまでは正面の絵）
         foeEls[base + k] = el;
@@ -89,13 +89,13 @@
     }
     let stopType = null;
     // 鬼王のセリフ（2026-10-25 ユーザー要望）：鬼王の上の吹き出しに1字ずつ。ms たったら消す。どれを使うかはキャラクターのレベルで順に替える（setup.lv）
-    const bossLine = (kind, n) => t(`boss.${kind}${((setup.lv || 1) - 1) % n + 1}`);
+    const bossLine = (kind, n) => b.foes[0].def.sprite ? t('hunt.' + kind) : t(`boss.${kind}${((setup.lv || 1) - 1) % n + 1}`);
     const bossDur = (text, least) => Math.max(least, [...text].length * 34 + 1600);   // 出しておく長さ（ms）：打ち終わって、読める間（英語は長い）
     let bossStop = null;
     function bossSay(text, ms) {
       const w = q('.boss-say'); if (!w) return;
       if (bossStop) bossStop();
-      w.hidden = false; bossStop = U.typeText(w, t('boss.say', { who: D.WORLD.boss, text }), 30);
+      w.hidden = false; bossStop = U.typeText(w, t('boss.say', { who: b.foes[0].def.n, text }), 30);
       later(() => { w.hidden = true; }, bossDur(text, ms));
     }
     // 「○○RPMで まわせ！」を出したら、そのドラムが止まるまで、ほかの文字で窓を上書きしない（2026-10-29 試走 No.16 ユーザー判断：メッセージのせいで回転数が見えなかった）
@@ -525,7 +525,7 @@
             fxEnd = Date.now() + wait + moveMs(e.crit) + (gold3 ? 1200 : 0) + 300;   // 技が終わって、ダメージの数字を見てから 3・2・1
             chargeUp(e.crit, wait);
             if (gold3) goldGlow(wait);
-            say(gold3 ? t('bt.gold3') : t('bt.charge', { hero: D.HEROES[setup.heroId] ? D.HEROES[setup.heroId].n : '' }), e.crit ? 'crit' : 'skill');
+            say(gold3 ? t('bt.gold3') : t('bt.charge', { hero: rider.name }), e.crit ? 'crit' : 'skill');
             later(() => {
               shout(t('bt.shout', { skill: nm }), e.crit);
               say(e.crit ? t('bt.crit', { dmg: e.dmg }) : t('bt.dmg', { dmg: e.dmg }), e.crit ? 'crit' : 'skill');   // 技の名前は主人公の上に大きく出すので、窓の行は短く（2026-10-22 ユーザー指摘：行が切れていた）

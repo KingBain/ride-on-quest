@@ -46,7 +46,7 @@ html { background: #000; }
   #bar h1, #bar .mini, #bar #now-playing, #bar .grow { display: none; }
   #bar .conn { flex: 1 1 0; min-width: 0; font-size: 11px; }
   #bar button { font-size: 12px; padding: 4px 8px; }
-  /* トレーナーにつながったら、「つなぐ」の代わりに「♥ 心拍ベルトもつなぐ」を出す（2026-11-10 試走 ユーザー「つなぐでスマートトレーナーをつないだ後、心拍計をつなげない。
+  /* トレーナーにつながったら、「つなぐ」の代わりに「♥ FCベルトもつなぐ」を出す（2026-11-10 試走 ユーザー「つなぐでスマートトレーナーをつないだ後、心拍計をつなげない。
      またつなぐのボタンじゃなくて、心拍計をつなぐのボタンが出るんじゃなかったっけ？」・判断 83A。前は旅の間、心拍ベルトのボタンも隠していた）。
      旅の間は、帯を 1 行に収めるため、パワーメーターのボタンだけ隠す（選ぶ画面では出る） */
   #bar:has(#b-hr:not([hidden])) #b-connect { display: none; }
@@ -78,14 +78,14 @@ html { background: #000; }
   #bar button { font-size: 12px; padding: 4px 7px; white-space: nowrap; }
   #bar:has(#conn.ok) #b-connect { border-color: var(--ok); color: var(--ok); }
   #bar #b-sim { font-size: 0; }
-  #bar #b-sim::after { content: '🎚 試す'; font-size: 12px; }
-  html:not([lang="ja"]) #bar #b-sim::after { content: '🎚 Try'; }
+  #bar #b-sim::after { content: '🎚 Essai'; font-size: 12px; }
+  html[lang="en"] #bar #b-sim::after { content: '🎚 Try'; }
   #bar #b-hr { font-size: 0; }
-  #bar #b-hr::after { content: '♥ 心拍'; font-size: 12px; }
-  html:not([lang="ja"]) #bar #b-hr::after { content: '♥ HR'; }
+  #bar #b-hr::after { content: '♥ FC'; font-size: 12px; }
+  html[lang="en"] #bar #b-hr::after { content: '♥ HR'; }
   #bar #b-pm { font-size: 0; }
-  #bar #b-pm::after { content: '⚡ パワメ'; font-size: 12px; }   /* 32b：スマホの帯では短く */
-  html:not([lang="ja"]) #bar #b-pm::after { content: '⚡ Power'; }
+  #bar #b-pm::after { content: '⚡ Watts'; font-size: 12px; }   /* 32b：スマホの帯では短く */
+  html[lang="en"] #bar #b-pm::after { content: '⚡ Power'; }
 }
 
 /* ---- 縦向き（2026-11-07 ユーザー「縦画面でもだいたい遊べるね。好きに選択させたほうがいいかも。」：縦でも横でも遊べる）。
@@ -369,4 +369,35 @@ html { background: #000; }
     #screen:not(:has(.battle)) .turn { bottom: calc(2% + 36cqw); }   /* 会話の窓（3 行）のすぐ上。速度計（小さく）はその上、ERG の行の下 */
     #stage:has(.turn:not([hidden])) .hud-note { bottom: calc(4% + 69cqw); }
   }
+}
+
+/* Follow the visible viewport as Android browser bars and fullscreen change. */
+@supports (height: 100dvh) {
+  body { height: 100dvh; }
+  .modal .box { max-height: 92dvh; }
+}
+.fullscreen-toggle { flex: none; min-height: 44px; }
+
+/* The trial has no FTP stepper. Use that space and size the right column
+   against the playable area left after the browser and game toolbars. */
+@media (orientation: landscape) and (min-width: 601px) {
+  @container (max-height: 340px) {
+    #stage:has(.trial-panel) .hud-col.left { top: 2%; bottom: 2%; justify-content: space-evenly; }
+    #stage:has(.trial-panel) .hud-col.right { top: 28%; bottom: 28%; justify-content: center; }
+    #stage:has(.trial-panel) .hud-col { gap: 1cqh; line-height: 1.1; }
+    #stage:has(.trial-panel) .hud-item .v b { font-size: clamp(14px, 8cqh, 22px); line-height: 1; }
+    #stage:has(.trial-panel) .minimap { top: 2%; width: 30cqh; height: 25cqh; }
+    #stage:has(.trial-panel) .hud-speed { bottom: 2%; width: 25cqh; height: 25cqh; }
+    #stage:has(.trial-panel) .hud-speed b { font-size: 8cqh; }
+    .trial-panel .giveup { grid-column: 3; grid-row: 1 / 3; margin: 0; }
+    .trial-panel { top: 2%; display: grid; grid-template-columns: auto auto; column-gap: 2cqh; }
+    .trial-panel .target { grid-column: 1; grid-row: 1 / 3; }
+    .trial:not(.done) .talk { line-height: 1.1; bottom: 2%; }
+    .trial:not(.done) .talk .text { min-height: 0; line-height: 1.3; }
+  }
+}
+
+@media (orientation: portrait) {
+  #screen .turn.urban .turn-side { flex: 1 1 0; padding: 4px; }
+  #screen .turn.urban .turn-side small { font-size: 12px; }
 }

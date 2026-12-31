@@ -1,25 +1,40 @@
 /* 画面の組み立て：上の帯（接続・パワー・回転数）、挑戦者と時間を選ぶ、女王の試練（FTP テスト）、
    その日の旅（フィールドと戦闘）、島のフリーライド、まとめ、設定。 */
 (function () {
+  if (!RQ.experiment) return boot();
+  document.documentElement.classList.add("mtl-loading");
+  import('./montreal-game.mjs').then(m=>m.loadGame(RQ,THREE)).then(boot).catch(error=>{
+    console.error(error);
+    const notice=document.createElement('p');
+    notice.setAttribute('role','alert');
+    notice.textContent=RQ.i18n.lang === 'fr' ? 'Impossible de charger Montréal. Vérifiez votre connexion et rechargez la page. ' : 'Montréal could not load. Check your connection and reload. ';
+    const back=document.createElement('a');
+    back.href='../../';back.textContent=RQ.i18n.lang === 'fr' ? 'Retour au NIP' : 'Return to PIN';
+    notice.appendChild(back);
+    document.body.replaceChildren(notice);
+  });
+
+function boot() {
+  const city = RQ.montreal;
   const TR = RQ.trainer, S = TR.state, D = RQ.data, C = RQ.course, U = RQ.ui, $ = U.$, el = U.el;
   window.__rq = { timeScale: 1 };   // テスト用（timeScale で時計を速める）
   // 島の道の網（分かれ道でつながった道。renderer/game/roadnet.js）。旅・フリーライド・試練はこの上を走る
-  const net = RQ.net = RQ.roadnet.build(RQ.mapData.roads, RQ.mapData.island, RQ.mapData.places);
+  const net = RQ.net = city?.net || RQ.roadnet.build(RQ.mapData.roads, RQ.mapData.island, RQ.mapData.places);
+  const saveMap = RQ.saveMap.create(RQ.mapData, net, RQ.roadnet);
+  if (RQ.mapData.worldId) net.version = [saveMap.identity.worldId, saveMap.identity.revision, net.version].join('-');
 
   /* ---------- 設定と記録（このPCだけに覚える。読めなくても既定値で動く） ---------- */
-  // 言語（renderer/i18n。2026-10-23 ユーザー判断）：保存した言語で画面の文字を入れ替える。まだ選んでいなければ、最初の起動で1回だけ言語の窓を出す
-  // （選んでおくのは OS の言語。選んだら保存して、画面を読み込み直す）
   const I18N = RQ.i18n, t = I18N.t;
   { const bl = document.getElementById('boot-loading'); if (bl) bl.remove(); }   // 「読み込み中…」を消す（B5）
   // 記録の置き場所（2026-11-11 見直し A7）：localStorage が使えない・触るだけで例外になるブラウザ（保存を止める設定・一部のプライベートブラウズ）では、
   // その回だけメモリに持って先へ進める（前は起動で止まって画面が空、または言語の窓がくり返されて進めなかった）。閉じると消えることは、選ぶ画面で知らせる
   const STORE = (() => {
-    try { const s = window.localStorage, k = 'rq.__probe'; s.setItem(k, '1'); s.removeItem(k); return s; } catch (_) { /* 下のメモリ */ }
+    try { const s = city ? RQ.experiment.storage() : window.localStorage, k = 'rq.__probe'; s.setItem(k, '1'); s.removeItem(k); return s; } catch (_) { /* 下のメモリ */ }
     const m = new Map();
     return { mem: true, get length() { return m.size; }, key: i => [...m.keys()][i] ?? null, getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } };
   })();
   window.__rq.store = STORE;   // テスト用
-  I18N.apply(document); document.title = t('app.title'); if (!STORE.mem && !I18N.saved(STORE)) langPick();   // 覚えられないときは言語を聞かない（選んでも読み込み直すと消え、くり返されていた。A7）
+  I18N.apply(document); document.title = t('app.title');
   // 健康の注意（2026-11-12 ユーザー判断 3a）：女王の試練を始める前に 1 回（最初だけ）。OK で閉じる。
   // 最初の起動のときは出さない（2026-11-12 試走 T5。ユーザー「利用規約にあるのなら、最初の起動時には出さなくてもいい。」）
   // 自動で動かしているとき（navigator.webdriver。撮影・確かめの道具）は出さない（localStorage rq.healthTest を 1 にすると出す）
@@ -35,14 +50,6 @@
     const ok = document.createElement('button'); ok.textContent = t('health.ok');
     ok.onclick = () => { try { STORE.setItem(key, '1'); } catch (_) {} m.remove(); go(); };
     box.append(h, p, ok); m.appendChild(box); document.body.appendChild(m); ok.focus();
-  }
-  function langPick() {
-    const box = document.querySelector('#lang-pick'), bs = [...box.querySelectorAll('[data-lang]')];
-    let pick = I18N.lang;
-    const sync = () => bs.forEach(b => b.classList.toggle('on', b.dataset.lang === pick));
-    bs.forEach(b => { b.onclick = () => { pick = b.dataset.lang; sync(); }; });
-    sync(); box.hidden = false;
-    document.querySelector('#lang-ok').onclick = () => { I18N.save(STORE, pick); location.reload(); };
   }
   const BADGE_KEY = 'rq.badges', SETTINGS_KEY = 'rq.settings', RECORD_KEY = 'rq.records', FTP_KEY = 'rq.ftp', PLAYER_KEY = 'rq.player', HEROES_KEY = 'rq.heroes';
   // キャラクター（職業）ごとの進み具合（レベル・その日に走った分など。course.js の prog）
@@ -62,8 +69,18 @@
   // 書く：書けなかったら（上限など）、1 回だけ選ぶ画面・まとめで知らせる（saveWarn。前は黙って捨てていた）
   let saveFailed = false, saveWarned = false;
   const saveJSON = (k, v) => { try { STORE.setItem(k, JSON.stringify(v)); return true; } catch (e) { saveFailed = true; console.warn('記録を書けなかった', k, e); return false; } };
-  const settings = Object.assign({ hero3d: true, minutes: 60, difficulty: 'normal', effect: 50, dots: 540, rideHero: 'warrior', rideMode: 'grade', ergPct: 65, ergOn: true, courseId: 'around', playerName: '', weekGoal: 'c4', photos: true, gfx: (RQ.platform.kind === 'web' && matchMedia('(pointer: coarse)').matches) ? 'light' : 'normal', shareUrl: RQ.shareCfg.DEFAULT_URL, shareAuto: true, reportMode: 'local', bgmVol: 70, sfxVol: 80, sfxType: true, sfxCue: true }, RQ.scenes.soundSettings(loadJSON(SETTINGS_KEY, {})));   // 音：前のミュートは BGM・効果音のオフに読み替える
-  if (RQ.shareCfg.migrate(settings)) saveJSON(SETTINGS_KEY, settings);   // ゴースト共有の既定値（最初の起動で1回だけ。docs/impl-ghost-share.md）
+  // Seed only ride preferences. Never import progression, sharing or a checkpoint.
+  let preferences=city?{units:'canadian'}:{};
+  if (city) {
+    try {
+      const prior=JSON.parse((city.tour && window.localStorage.getItem('rq.montreal.aq-b39a483b7c14b2bf.rq.settings')) || window.localStorage.getItem('rq.settings') || '{}');
+      for (const key of ['rider','mass','ftp','powerScale','hrMax','effect','rideHero','cyclist','gfx','dots','units','bgmOn','bgmVol','sfxOn','sfxVol','sfxType','sfxCue'])
+        if (Object.hasOwn(prior,key)) preferences[key]=prior[key];
+    } catch (_) {}
+  }
+  const settings = Object.assign({ minutes: 60, difficulty: 'normal', effect: 50, powerScale: 100, dots: 540, rideHero: 'warrior', rideMode: 'grade', ergPct: 65, ergOn: true, courseId: 'around', playerName: '', weekGoal: 'c4', photos: true, gfx: (RQ.platform.kind === 'web' && matchMedia('(pointer: coarse)').matches) ? 'light' : 'normal', shareUrl: RQ.shareCfg.DEFAULT_URL, shareAuto: false, reportMode: 'local', bgmVol: 70, sfxVol: 80, sfxType: true, sfxCue: true }, RQ.scenes.soundSettings(loadJSON(SETTINGS_KEY, preferences)));   // 音：前のミュートは BGM・効果音のオフに読み替える
+  Object.assign(settings, saveMap.settings(settings));
+  if (RQ.shareCfg.migrate(settings)) saveJSON(SETTINGS_KEY, settings);
   // 単位（2026-10-24 ユーザー判断）：設定で選んでいなければ言語で決める（日本語＝km、英語＝mi）。中の値は SI のまま。体重も中では kg
   // 体重（2026-10-24 ユーザー判断：本人の体重だけを入れてもらい、速さの計算には自転車と装備の分 BIKE_KG を足す。W/kg は本人の体重で割る）。
   // 前の settings.mass（人と自転車の合計）は BIKE_KG を引いて読み替える。同じ日に一度あった「自転車の重さ」（settings.bike）は捨てる
@@ -72,7 +89,7 @@
   delete settings.mass; delete settings.bike;
   const unitsNow = () => RQ.units.set(settings.units || RQ.units.defaultFor(RQ.i18n.lang));
   function showUnits() {
-    const imp = RQ.units.get() === 'imperial', m = $('#mass');
+    const imp = RQ.units.massU() === 'lb', m = $('#mass');
     m.min = imp ? 55 : 25; m.max = imp ? 330 : 150; m.value = RQ.units.massV(settings.rider);
     $('#mass-u').textContent = RQ.units.massU(); $('#m-speed-u').textContent = RQ.units.speedU(); $('#units').value = RQ.units.get();
   }
@@ -80,10 +97,31 @@
   RQ.ui.massKg = () => (settings.rider || 75) + BIKE_KG;   // 人と自転車の重さ（kg）。物理の計算に使う
   RQ.ui.riderKg = () => settings.rider || 75;   // 人の体重（kg）。W/kg に使う
   if (settings.ftp) $('#ftp').value = settings.ftp;
+  settings.powerScale = TR.setPowerScale(settings.powerScale);
+  $('#power-scale').value = settings.powerScale;
+  function showPowerScale() {
+    $('#power-scale-v').textContent = settings.powerScale + ' %';
+    const live = S.src === 'ble' || S.src === 'sim' || !!S.pmDevice;
+    $('#power-scale-raw').textContent = live ? Math.round(S.rawPower) : '—';
+    $('#power-scale-game').textContent = live ? Math.round(S.power) : '—';
+  }
+  function changePowerScale(value) {
+    settings.powerScale = TR.setPowerScale(value);
+    $('#power-scale').value = settings.powerScale;
+    showPowerScale();
+    saveJSON(SETTINGS_KEY, settings);
+  }
+  $('#power-scale').oninput = e => changePowerScale(+e.target.value);
+  $('#power-scale-reset').onclick = () => changePowerScale(100);
+  showPowerScale();
   $('#hr-max').value = settings.hrMax || 185;   // 最大心拍数（心拍のゾーン。2026-10-24）
   $('#difficulty').value = settings.difficulty;
   $('#week-goal').value = settings.weekGoal;
   $('#gfx').value = settings.gfx;
+  if (city) {
+    city.seasonSettings($('#settings .box'), settings, saveSettings);
+    city.applySettings(settings);
+  }
   $('#photos').checked = settings.photos !== false;
   $('#player-name').value = settings.playerName;
   // 名前の欄（2026-11-11 見直し A6）：ゴースト共有サーバーと同じ確かめ（renderer/game/namecheck.js）をその場でして、通らない名前は知らせて保存しない（前の名前のまま）。
@@ -92,6 +130,19 @@
     $('#player-name-note').hidden = !bad; if (bad) $('#player-name-note').textContent = t('set.nameBad.' + c.code, { n: RQ.nameCheck.MAX }); return c; };
   const nameNow = () => { const v = $('#player-name').value; if (v.trim() === '') return ''; const c = RQ.nameCheck.check(v); return c.ok ? c.name : (RQ.nameCheck.check(settings.playerName).ok ? settings.playerName : ''); };
   $('#player-name').addEventListener('input', nameNote); nameNote();
+  $('#ride-connect').onclick = async () => {
+    const btn = $('#ride-connect'), field = $('#ride-key'), url = $('#share-url');
+    btn.disabled = url.disabled = true;
+    saveSettings();
+    const pending = RQ.shareCore.connect(settings.shareUrl, field.value.trim());
+    field.value = '';
+    $('#ride-status').textContent = await pending ? t('set.connected') : t('set.failed');
+    btn.disabled = url.disabled = false;
+  };
+  $('#share-url').addEventListener('input', () => {
+    RQ.shareCore.connect('', '');
+    $('#ride-status').textContent = '';
+  });
   $('#share-url').value = settings.shareUrl; $('#share-auto').checked = settings.shareAuto !== false;
   $('#effect').value = settings.effect; $('#effect-v').textContent = settings.effect + ' %';
   $('#erg-on').checked = settings.ergOn !== false;
@@ -101,12 +152,14 @@
   $('#bgm-on').checked = settings.bgmOn; $('#sfx-on').checked = settings.sfxOn; $('#bgm-vol').disabled = !settings.bgmOn; $('#sfx-vol').disabled = !settings.sfxOn;
   $('#sfx-type').checked = !!settings.sfxType; $('#sfx-cue').checked = !!settings.sfxCue;
   RQ.music.setVolumes(settings); RQ.sfx.setOptions(settings);   // 音（renderer/audio/）：BGM と効果音の音量は別々。会話の音と合図は別に止められる。保存は rq.settings
-  if (!D.HEROES[settings.rideHero]) settings.rideHero = D.HERO_ORDER[0];   // 職業を変える前の設定
-  // あとから出す主人公（D.HERO_LATER。2026-11-12 ユーザー判断 12b）を選んでいた設定は、戦士に戻す（記録・レベル・勲章は消さない）
-  for (const k of ['rideHero', 'trialHero']) if (settings[k] && !D.HERO_PLAY.includes(settings[k])) { settings[k] = D.HERO_PLAY[0]; saveJSON(SETTINGS_KEY, settings); }
+  if (city) RQ.cyclists.select(settings, settings.cyclist);
+  for (const k of ['rideHero','trialHero']) {
+    if (settings[k] && !D.HERO_PLAY.includes(settings[k])) settings[k] = D.HERO_PLAY[0];
+  }
   function saveSettings() {
-    Object.assign(settings, { ftp: +$('#ftp').value, hrMax: +$('#hr-max').value || 185, difficulty: $('#difficulty').value, weekGoal: $('#week-goal').value, gfx: $('#gfx').value, photos: $('#photos').checked, effect: +$('#effect').value, dots: +$('#dots').value, playerName: nameNow(), shareUrl: $('#share-url').value.trim(), shareAuto: $('#share-auto').checked, reportMode: $('#report-mode').value === 'server' ? 'server' : 'local',
+    Object.assign(settings, { ftp: +$('#ftp').value, hrMax: +$('#hr-max').value || 185, difficulty: $('#difficulty').value, weekGoal: $('#week-goal').value, gfx: $('#gfx').value, photos: $('#photos').checked, effect: +$('#effect').value, dots: +$('#dots').value, playerName: nameNow(), ghostApi: RQ.shareCore.baseUrl($('#share-url').value) || '', shareUrl: RQ.shareCore.baseUrl($('#share-url').value) || '', shareAuto: $('#share-auto').checked, reportMode: $('#report-mode').value === 'server' ? 'server' : 'local',
       bgmVol: +$('#bgm-vol').value, sfxVol: +$('#sfx-vol').value, bgmOn: $('#bgm-on').checked, sfxOn: $('#sfx-on').checked, sfxType: $('#sfx-type').checked, sfxCue: $('#sfx-cue').checked, ergOn: $('#erg-on').checked });
+    if (city) city.applySettings(settings);
     saveJSON(SETTINGS_KEY, settings);
     RQ.music.setVolumes(settings); RQ.sfx.setOptions(settings);
   }
@@ -118,6 +171,87 @@
   $('#effect').oninput = e => { $('#effect-v').textContent = e.target.value + ' %'; };
   $('#bgm-on').addEventListener('change', e => { $('#bgm-vol').disabled = !e.target.checked; });   // オフの間は音量を動かせない（値は覚えている）
   $('#sfx-on').addEventListener('change', e => { $('#sfx-vol').disabled = !e.target.checked; });
+  // Wind has its own level, independent of music and combat.
+  const wind = $('#wind-vol');
+  wind.parentElement.hidden = !city;
+  wind.value = settings.windVol ?? 45;
+  wind.oninput = () => {
+    settings.windVol = +wind.value;
+    $('#wind-vol-v').textContent = wind.value + ' %';
+  };
+  wind.oninput();
+  wind.onchange = saveSettings;
+  // Use the trainer clock, independent of speed, downhill coasting and auto-pause.
+  const bar = $('#bar'), tools = $('#ride-tools'), stage = $('#stage');
+  let riding = false, pedalling = false, changedAt = 0, revealUntil = 0;
+  let stopped = false, reconnecting = false;
+  function expandTools(open) {
+    bar.classList.toggle('expanded', open);
+    tools.setAttribute('aria-expanded', String(open));
+  }
+  tools.onclick = () => expandTools(!bar.classList.contains('expanded'));
+  function revealControls() {
+    revealUntil = performance.now() + 5000;
+    bar.classList.remove('quiet');
+  }
+  stage.addEventListener('click', e => {
+    if (!riding || paused || e.target.closest('button, input, select, a, .minimap, .world-map')) return;
+    if (!reconnecting) expandTools(false);
+    revealControls();
+  });
+  bar.addEventListener('click', () => { if (riding) revealControls(); });
+  function updateControls(now, active) {
+    if (active !== riding) {
+      riding = active;
+      bar.classList.toggle('floating', active);
+      bar.classList.remove('quiet');
+      expandTools(false);
+      stopped = reconnecting = false;
+      revealUntil = 0;
+      pedalling = S.cad > 0;
+      changedAt = now;
+    }
+    if (!active || paused) return;
+    const moving = S.cad > 0;
+    if (moving !== pedalling) {
+      pedalling = moving;
+      changedAt = now;
+      if (moving && stopped) expandTools(false);
+      stopped = false;
+    }
+    const lost = !!(S.stale || S.src === 'none' || S.re.trainer || S.re.hr || S.re.pm);
+    if (lost !== reconnecting) {
+      reconnecting = lost;
+      expandTools(lost);
+      revealControls();
+    }
+    if (!moving && !stopped && now - changedAt >= 5000) {
+      stopped = true;
+      expandTools(true);
+    }
+    // Short gaps between pedal strokes should not flash the controls.
+    const hide = moving ? now - changedAt >= 3000 : !stopped && bar.classList.contains('quiet');
+    bar.classList.toggle('quiet', hide && !lost && now >= revealUntil &&
+      !bar.classList.contains('expanded') && !bar.matches(':has(:focus-visible)'));
+  }
+  // Only restore stations from the built-in list.
+  const station = $('#mtl-radio'), stationLink = $('#mtl-radio-open');
+  if (Array.from(station.options).some(o => o.value === settings.radioStation)) {
+    station.value = settings.radioStation;
+  }
+  stationLink.href = station.value;
+  station.onchange = () => {
+    stationLink.href = settings.radioStation = station.value;
+    saveJSON(SETTINGS_KEY, settings);
+  };
+  stationLink.onclick = () => {
+    RQ.music.radio(true);
+    $('#restore-music').hidden = false;
+  };
+  $('#restore-music').onclick = () => {
+    RQ.music.radio(false);
+    $('#restore-music').hidden = true;
+  };
   $('#bgm-vol').oninput = e => { $('#bgm-vol-v').textContent = e.target.value + ' %'; RQ.music.setVolumes({ bgmVol: +e.target.value }); };   // 動かしているあいだも、聞きながら決められる
   $('#sfx-vol').oninput = e => { $('#sfx-vol-v').textContent = e.target.value + ' %'; RQ.music.setVolumes({ sfxVol: +e.target.value }); };
   $('#share-revoke').onclick = async () => {   // 自分が上げたゴーストを全部消す（合言葉で。このパソコンから上げたものだけ）
@@ -151,7 +285,12 @@
     const n = RQ.platform.ridesDelete ? await RQ.platform.ridesDelete({ url, owner: reportOwner() }) : null;
     note.textContent = n == null ? t('report.forgetFailed') : t('report.forgot', { n });
   };
-  $('#b-settings').onclick = () => { $('#settings').hidden = false; showSelfGhosts(); };
+  $('#b-settings').onclick = () => {
+    const portrait = RQ.riderPortrait(city && settings.cyclist);
+    $('#profile-rider').replaceChildren(...(portrait ? [portrait, portrait.getAttribute("aria-label")] : []));
+    $('#settings').hidden = false;
+    showSelfGhosts();
+  };
   // 設定：このブラウザ（アプリ版はこのパソコン）に残っている自分の走り（ゴースト）の数（2026-11-15 試走 U9・判断 36c：ユーザー「最近、ゴーストが全然走ってないような気がする」。
   // 保存できているかを実機で見られるように）。今の道の網の版で使える本数と、いちばん新しい走りの日付・コース。読めないときは、残せないことが分かる文に
   async function showSelfGhosts() {
@@ -170,7 +309,9 @@
   $('#lang').value = I18N.lang;
   $('#lang').onchange = () => {
     if (run || rideS || trialOn) { $('#lang').value = I18N.lang; return; }
-    I18N.save(STORE, $('#lang').value); location.reload();
+    I18N.save(STORE, $('#lang').value);
+    if (city && !STORE.mem) I18N.save(window.localStorage, I18N.lang);
+    location.reload();
   };
   // 記録の書き出しと読み込み（renderer/platform/backup.js。2026-10-23 ユーザー要望）。読み込みは、今の記録を消す前に確かめ、終わったら画面を読み込み直す
   const backupNote = t => { $('#backup-note').textContent = t; };
@@ -198,7 +339,7 @@
     const f = $('#backup-file').files[0]; if (!f) return;
     let p;
     try { p = RQ.backup.parse(await f.text()); } catch (e) { backupNote(t('backup.bad', { msg: e.message })); return; }
-    const s = RQ.backup.summary(p), when = s.created ? new Date(s.created).toLocaleString(I18N.lang === 'ja' ? 'ja-JP' : 'en-GB') : t('backup.noDate');
+    const s = RQ.backup.summary(p), when = s.created ? new Date(s.created).toLocaleString(I18N.lang === 'fr' ? 'fr-CA' : 'en-CA') : t('backup.noDate');
     if (!confirm(t('backup.confirm', { when, name: s.name ? t('backup.confirmName', { name: s.name }) : '', runs: s.runs, ghosts: s.ghosts }))) { backupNote(t('backup.canceled')); return; }
     try {
       RQ.backup.restoreLs(STORE, p.ls);
@@ -223,7 +364,7 @@
   // 戦闘をスキップ（2026-10-23 ユーザー要望）：旅の戦闘の間だけ。残りの連戦ごと終わらせ、敵は逃げていく（星・点数は入らない。course.js の finishBattle）
   const skipBtn = el('button', 'win topbtn skip-battle');
   skipBtn.hidden = true; skipBtn.dataset.i18n = 'bt.skip'; skipBtn.textContent = t('bt.skip');
-  skipBtn.onclick = () => { if (run && view && view.kind === 'battle' && view.skip) view.skip(); skipBtn.blur(); };
+  skipBtn.onclick = () => { if (view?.kind === 'battle' && view.skip) view.skip(); skipBtn.blur(); };
   rideActs.appendChild(skipBtn);
   function stepFtp(d) {
     const el = $('#ftp'), n = Math.max(+el.min || 50, Math.min(+el.max || 500, U.ftp() + d * FTP_STEP));
@@ -312,7 +453,7 @@
   const moreBtns = () => { const on = !RQ.platform.ownPicker && S.src === 'ble'; $('#b-hr').hidden = !on; $('#b-pm').hidden = !on;
     $('#bar').classList.toggle('hr-on', !!S.hrDevice); $('#bar').classList.toggle('pm-on', !!S.pmDevice); };   // つながっている機器（スマホの帯で、つながっていない物のボタンを出す。phone.css。2026-11-15 判断 32b）
   $('#b-hr').textContent = t('bar.hrMore'); $('#b-hr').dataset.i18n = 'bar.hrMore'; $('#b-pm').textContent = t('bar.pmMore'); $('#b-pm').dataset.i18n = 'bar.pmMore';
-  moreBtns(); TR.onChange(moreBtns);
+  moreBtns();
   $('#b-sim').onclick = () => { TR.startSim(); if (RQ.platform.hideNote) RQ.platform.hideNote(); };   // 案内の帯を閉じる（B10）
   /* ---------- トレーナーの補正（スピンダウン。2026-10-24 ユーザー判断） ----------
      FTMS の Spin Down Control に対応する機種なら、ゲームの中で案内して行う（trainer.js の spinDown。S.cal の phase を見て窓を描き替える）。
@@ -353,6 +494,7 @@
   $('#cal-close').onclick = () => { $('#cal').hidden = true; if (calSuggest) calSave('asked'); calSuggest = false; TR.calEnd(); if (paused) $('#pause').hidden = false; };
   let wasBle = false, calDone = false;
   TR.onChange(() => {
+    moreBtns();
     if (S.cal.phase === 'success' && !calDone) { calDone = true; calSave('cal'); } else if (S.cal.phase !== 'success') calDone = false;
     // つないだときに一度すすめる（走っている間はすすめない）
     if (S.src === 'ble' && !wasBle && S.cal.can != null && !(run || rideS || trialOn)) {
@@ -361,8 +503,6 @@
     }
     wasBle = S.src === 'ble';
     drawCal();
-  });
-  TR.onChange(() => {
     const c = $('#conn'); RQ.ui.setLinkedText(c, S.conn.msg + (S.canLoad && S.loadNote ? ` ⚠ ${S.loadNote}` : '') + (S.hrDevice ? ` · ♥ ${S.hrDevice}` : '') + (S.hrNote ? ` · ${S.hrNote}` : '') + (S.pmDevice ? ` · ⚡ ${S.pmDevice}` : '') + (S.pmNote ? ` · ${S.pmNote}` : '')); c.className = 'conn ' + S.conn.cls;   // 負荷の問題もここに出す
     $('#sim').classList.toggle('on', S.src === 'sim');
   });
@@ -382,7 +522,8 @@
     }
   }
   $('#sim-p').oninput = e => { S.sim.power = +e.target.value; $('#sim-pv').textContent = S.sim.power + ' W'; };
-  $('#sim-c').oninput = e => { S.sim.cad = +e.target.value; $('#sim-cv').textContent = S.sim.cad + ' rpm'; };
+  $('#sim-cv').textContent = $('#sim-c').value + ' ' + t('unit.rpm');
+  $('#sim-c').oninput = e => { S.sim.cad = +e.target.value; $('#sim-cv').textContent = S.sim.cad + ' ' + t('unit.rpm'); };
 
   /* ---------- キー操作と一時停止 ---------- */
   const screen = $('#screen');
@@ -399,13 +540,59 @@
   // 指で押す画面（キーボードが無い）では、キーの文（Esc・E キー）を出さない（2026-11-12 売る前の見直し B8）
   function touchOnly() { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); }
   function setPaused(p) {
+    refreshHuntControls();
     paused = p && !!(run || trialOn || rideS);
     $('#pause').hidden = !paused;
+    // Keep one set of sensor buttons and handlers, accessible inside the pause dialog.
+    if (paused) {
+      $('#pause .box').append(bar);
+      bar.classList.remove('quiet');
+      expandTools(true);
+    } else if (bar.parentElement !== document.body) {
+      document.body.prepend(bar);
+      expandTools(false);
+      changedAt = performance.now();
+      stopped = reconnecting = false;
+      revealUntil = 0;
+    }
     $('#pause .hint').textContent = t(touchOnly() ? 'pause.hintTouch' : 'pause.hint');
     $('#b-quit').textContent = trialOn ? t('pause.quitTrial') : t('pause.quit');
     if (paused) TR.setGrade(0);
+    if (city && paused && run) snapshot();
     showErgBtn(); showCourseBtn();
     RQ.music.pause(paused);   // 一時停止のあいだは、曲も止める
+  }
+  const portQuest = city && el('button', '', t('hunt.start'));
+  const noMonsters = RQ.monsterToggle(settings, () => {
+    saveJSON(SETTINGS_KEY, settings);
+    if (settings.noMonsters && rideS) view?.skip?.();
+    refreshHuntControls();
+  });
+  function refreshHuntControls() {
+    noMonsters.hidden = !rideS || !!rideS.race;
+    noMonsters.refresh();
+    if (portQuest) portQuest.hidden = settings.noMonsters || view?.kind === 'battle' || (!rideS && !(run?.done && freeSeg));
+  }
+  $('#b-resume').after(noMonsters);
+  if (portQuest) {
+    portQuest.id = 'port-quest';
+    $('#b-resume').after(portQuest);
+    portQuest.onclick = () => {
+      if (!paused) return;
+      if (rideS && view?.takeWorld) {
+        const { heroId } = rideS, pos = view.position(), current = view.takeWorld();
+        closeRide(); swap(null); rideS = null;
+        questGhost = outing.ghost;
+        startQuestHere(heroId, settings.minutes, pos, current);
+      } else if (run?.done && freeSeg && world) {
+        closeFree();
+        swap(null);
+        beginQuest(run.heroId, settings.minutes, world.checkpoint());
+        nextSegment();
+      } else return;
+      setPaused(false);
+      snapshot();
+    };
   }
   $('#b-resume').onclick = () => setPaused(false);
   /* ---------- ERG のオン・オフ（2026-11-07 ユーザー判断「ギアを使いたい人もいるからERGのオンオフを切り替えできるようにしたい」） ----------
@@ -442,15 +629,11 @@
   const DBG_HOUR = (() => { try { const v = new URLSearchParams(location.search).get('dbghour'); return v != null && v !== '' && isFinite(+v) ? ((+v % 24) + 24) % 24 : null; } catch (_) { return null; } })();
   if (DBG_HOUR != null) window.__rq.hour = DBG_HOUR;
   function hourReset() { window.__rq.hour = DBG_HOUR; RQ.tod.sec = todStart(); }
-  // 主人公の表示：3D か、ドット絵の板（軽い）か。既定は 3D（2026-10-26 ユーザー判断）。2026-11-12 ユーザー判断 6a で、一時停止の窓の「主人公：3D（試し）」から設定の窓へ移した
-  RQ.hero3d.enabled = settings.hero3d !== false;
-  $('#hero3d-sel').value = RQ.hero3d.enabled ? '3d' : '2d';
-  $('#hero3d-sel').onchange = () => { RQ.hero3d.enabled = $('#hero3d-sel').value !== '2d'; settings.hero3d = RQ.hero3d.enabled; saveJSON(SETTINGS_KEY, settings); };
   // タッチの画面（ブラウザ版の iPad など）：Esc の代わりの一時停止のボタン（走っている間だけ出す）と、分かれ道の矢印を押して曲がる向きを選ぶ（Space の代わり）
   $('#b-pause').onclick = () => setPaused(true);
   screen.addEventListener('click', e => {
     const side = e.target.closest && e.target.closest('.turn-side');
-    if (side && (run || rideS) && !paused && !side.classList.contains('lit')) toggleTurn();
+    if (side && (run || rideS) && !paused && !side.classList.contains('lit')) toggleTurn(side.dataset.turn);
   });
   // 一時停止の「終わる」：まとめへ。途中で例外が出ても、3D を止めてタイトルへ（走り続けない。2026-10-24 ユーザー指摘）
   $('#b-quit').onclick = () => {
@@ -465,12 +648,13 @@
     }
   };
   // 分かれ道の矢印：スペースで曲がる向きが入れ替わる。つながずに試すモードはキーを使わない（指定したパワーとケイデンスのまま走る。2026-10-21 ユーザー判断）
-  const toggleTurn = () => { const t = (world && world.toggleTurn) || (view && view.toggleTurn); if (t) { t(); RQ.sfx.play('turn'); } };
+  const toggleTurn = key => { const t = (world && world.toggleTurn) || (view && view.toggleTurn); if (t) { t(key); RQ.sfx.play('turn'); } };
   addEventListener('keydown', e => {
     if (e.code === 'Space' && (run || rideS) && !paused) { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); toggleTurn(); return; }
     if (e.key === 'Escape' && switchBox) { const b = switchBox.querySelector('.course-foot button'); if (b) b.click(); return; }   // コース替えの窓：Esc は「戻る」
     if (e.key === 'Escape' && (run || trialOn || rideS) && $('#cal').hidden) setPaused(!paused);
     if ((e.key === 'e' || e.key === 'E') && !e.repeat && !(e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) && toggleErg()) { e.preventDefault(); return; }   // ERG のオン・オフ   // 校正の窓が出ている間は、Esc で再開しない
+    if (!$('#settings').hidden && e.target?.id === 'power-scale' && /^(Arrow|Home|End|Page)/.test(e.key)) return;
     if (!paused && ftpAdjustable() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { stepFtp(e.key === 'ArrowRight' ? 1 : -1); e.preventDefault(); return; }
     if (!paused && view && view.key) view.key(e);
   });
@@ -489,7 +673,14 @@
     run = null; rec = null; trialOn = false; rideS = null; outing = null; freeSeg = null; swap(null); endWorld(); U.setBg('islandMap');
     screen.innerHTML = '';
     const wrap = el('div', 'select');
-    const logo = el('img', 'logo'); logo.src = U.A + 'ui/logo.webp'; logo.alt = 'Ride on Quest';
+    if (city) {
+      cityMenu(screen, 'title');
+      view={tick(){TR.setGrade(0);}};
+      if (resumeAsk && !resumeSaving) askResume(resumeAsk);
+      else storeWarn();
+      return;
+    }
+    const logo = el('h1', 'logo', 'Vélo 514');
     wrap.appendChild(logo);
     wrap.appendChild(el('div', 'subtitle', t('sel.subtitle')));
     // 脚力（FTP）と女王の試練
@@ -518,36 +709,19 @@
     // ブラウザ版はタブを閉じられないことが多いので出さない（RQ.platform.quit が無い）
     if (RQ.platform.quit) { const qb = el('button', 'free-btn quit-btn'); qb.textContent = t('sel.quit'); qb.onclick = () => RQ.platform.quit(); mrow.appendChild(qb); }
     wrap.appendChild(mrow);
-    // 挑戦者：4人ずつ「1 2」のページで切り替える（2026-10-27 ユーザー判断。コースを選ぶ画面と同じ形）。2ページ目の残りの枠は、まだ選べない主人公（Coming soon。村人の正面の絵を暗くして出す）
-    const pageRow = el('div', 'minutes hero-pages'), row = el('div', 'heroes');
-    const slots = [...D.HERO_PLAY, ...HERO_SOON.map(id => ({ soon: id }))], pages = Math.ceil(slots.length / HERO_PER);
-    function heroPageShow(n) {
-      heroPage = n; row.innerHTML = '';
-      pageRow.querySelectorAll('button').forEach((x, i) => x.classList.toggle('on', i === n));
-      for (const s of slots.slice(n * HERO_PER, (n + 1) * HERO_PER)) {
-        if (s.soon) {
-          const card = el('div', 'win hero-card soon');
-          card.innerHTML = `<img alt=""><div class="name">${(D.HEROES[s.soon] || RQ.talks.NPCS[s.soon] || { n: '' }).n}</div><div class="plan">Coming soon</div>`;   // 枠の絵は、その主人公自身の正面の絵を暗くして
-          U.setSprite(card.querySelector('img'), s.soon, 'front', 0, 0.85);
-          row.appendChild(card); continue;
-        }
-        const id = s, h = D.HEROES[id];
-        const card = el('div', 'win hero-card ' + h.sp);
-        const hp = heroProg(id);
-        const pn = D.PLANS[h.plan].n;
-        card.innerHTML = `<img alt=""><div class="name">${h.n}</div><div class="plan">${pn.length >= 7 && !(RQ.i18n && RQ.i18n.lang === 'en') ? `<span class="long">${pn}</span>` : pn}</div>`
-          + `<div class="lv">${hp.round > 1 ? t('sel.legend') : ''}Lv ${hp.level}${t('ui.sep')}${D.PHASES[hp.level - 1]}<br>${t('sel.toBoss', { m: toBoss(hp) })}</div>`
-          + `<div class="card-buttons"><button class="go">${t('sel.go')}</button></div>`;
-        U.setSprite(card.querySelector('img'), id, 'front', 0, 0.85);
-        card.onclick = () => showCourses({ mode: 'quest', hero: id });   // カードのどこを押しても、コースを選ぶ画面へ（2026-10-22 ユーザー判断。［旅に出る］はキーで選ぶとき用に残す）
-        row.appendChild(card);
-      }
+    const row = el('div', 'heroes');
+    for (const id of D.HERO_PLAY) {
+      const h = D.HEROES[id];
+      const card = el('div', 'win hero-card ' + h.sp);
+      const hp = heroProg(id);
+      const pn = D.PLANS[h.plan].n;
+      card.innerHTML = `<img alt=""><div class="name">${h.n}</div><div class="plan">${pn.length >= 7 ? `<span class="long">${pn}</span>` : pn}</div>`
+        + `<div class="lv">${hp.round > 1 ? t('sel.legend') : ''}${t('ui.level')} ${hp.level}${t('ui.sep')}${D.PHASES[hp.level - 1]}<br>${t('sel.toBoss', { m: toBoss(hp) })}</div>`
+        + `<div class="card-buttons"><button class="go">${t('sel.go')}</button></div>`;
+      U.setSprite(card.querySelector('img'), id, 'front', 0, 0.85);
+      card.onclick = () => showCourses({ mode: 'quest', hero: id });   // カードのどこを押しても、コースを選ぶ画面へ（2026-10-22 ユーザー判断。［旅に出る］はキーで選ぶとき用に残す）
+      row.appendChild(card);
     }
-    for (let i = 0; i < pages; i++) { const b = el('button', 'min page-btn'); b.textContent = String(i + 1); b.onclick = () => heroPageShow(i); pageRow.appendChild(b); }
-    if (pages < 2) pageRow.hidden = true;
-    heroPageShow(Math.min(heroPage, pages - 1));
-    pageRow.querySelectorAll('button').forEach((b, i) => { const f0 = b.onclick; b.onclick = () => { f0(); fitSelect(wrap); }; });
-    wrap.appendChild(pageRow);
     wrap.appendChild(row);
     wrap.appendChild(el('p', 'hint', t(touchOnly() ? 'sel.hintTouch' : 'sel.hint')));   // 指で押す画面では「Esc で一時停止」を出さない（B8）
     const recs = loadJSON(RECORD_KEY, []);
@@ -595,16 +769,22 @@
     if (!fits()) set(1);   // 小さくしても入らない（スマホの縦・横）：縮めても得が無いので元の大きさに戻し、縦にずらして見る
   }
 
-  // 主人公選びのページ（2026-10-27 ユーザー判断）：1ページ 4 人。HERO_SOON はまだ選べない枠（村人の絵 assets/npc/*.png を暗くして「Coming soon」）
-  const HERO_PER = 4, HERO_SOON = D.HERO_LATER;   // まだ選べない枠＝あとから出す主人公（data.js の HERO_LATER。2026-11-12 ユーザー判断 12b。2026-10-27〜11-12 は空だった）
-  let heroPage = 0;
   // 今日の時間（15分刻み）を選ぶ列
   function minutesRow() {
     const mrow = el('div', 'minutes');
     mrow.appendChild(el('span', null, t('sel.today')));
+    const lap=city?.tour && settings.fullLap!==false;
+    if(city?.tour){
+      const full=el('button','min'+(lap?' on':''),I18N.lang === 'fr' ? 'Parcours complet' : 'Full route');
+      full.onclick=()=>{
+        settings.fullLap=true;saveJSON(SETTINGS_KEY,settings);
+        mrow.querySelectorAll('button.min').forEach(x=>x.classList.toggle('on',x===full));
+      };
+      mrow.appendChild(full);
+    }
     for (const m of C.MINUTES) {
-      const b = el('button', 'min' + (m === settings.minutes ? ' on' : '')); b.textContent = t('sel.min', { m });
-      b.onclick = () => { settings.minutes = m; saveJSON(SETTINGS_KEY, settings); mrow.querySelectorAll('button.min').forEach(x => x.classList.toggle('on', x === b)); };
+      const b = el('button', 'min' + (!lap && m === settings.minutes ? ' on' : '')); b.textContent = t('sel.min', { m });
+      b.onclick = () => { if(city?.tour) settings.fullLap=false; settings.minutes = m; saveJSON(SETTINGS_KEY, settings); mrow.querySelectorAll('button.min').forEach(x => x.classList.toggle('on', x === b)); };
       mrow.appendChild(b);
     }
     return mrow;
@@ -643,14 +823,45 @@
   function showBadges() {
     swap(null); endWorld(); U.setBg('islandMap');
     screen.innerHTML = '';
-    const BG = RQ.badges, st = BG.load(loadJSON(BADGE_KEY, null)), recs = loadJSON(RECORD_KEY, []);
+    const BG = RQ.badges, st = BG.load(saveMap.badges(loadJSON(BADGE_KEY, null))), recs = loadJSON(RECORD_KEY, []);
     const p = BG.progress(st, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
     const wrap = el('div', 'select collection badges');
-    wrap.appendChild(el('h2', null, `${t('badge.title')}　${t('badge.count', { got: Object.keys(st.got).length, all: BG.BADGES.length })}`));
+    const hidden = city ? ['legend', 'trial', 'race3', 'ftpUp', ...(city.tour ? [] : ['island'])] : [];
+    const available = BG.BADGES.filter(b => !hidden.includes(b.id));
+    const count = t('badge.count', { got: available.filter(b => st.got[b.id]).length, all: available.length });
+    if (!city) wrap.appendChild(el('h2', null, t('badge.title') + ' ' + count));
+    if (city) {
+      const book = el('div', 'win col-hero'), grid = el('div', 'monster-grid');
+      const won = st.c.monsters;
+      const back = el('button', '', t('ui.back'));
+      back.onclick = showSelect;
+      const tabs = el('div', 'mt-nav book-tabs');
+      const collection = el('button', '', t('hunt.tab') + ' ' + won.length + '/' + city.roster.length);
+      const medals = el('button', '', t('badge.title') + ' ' + count);
+      const select = showBook => {
+        book.hidden = !showBook;
+        collection.setAttribute('aria-pressed', showBook);
+        medals.setAttribute('aria-pressed', !showBook);
+        wrap.scrollTop = 0;
+      };
+      collection.onclick = () => select(true);
+      medals.onclick = () => select(false);
+      tabs.append(back, collection, medals);
+      book.append(el('p', '', t('hunt.help')), grid);
+      wrap.append(tabs, book);
+      select(true);
+      for (const m of city.roster) {
+        const card = el('div', won.includes(m.id) ? 'caught' : '');
+        const img = el('img'); img.alt = ''; U.setSprite(img, m.id);
+        const rank = m.kind === 'boss' ? '♛ ' : m.kind === 'elite' ? '⚔ ' : '';
+        card.append(img, el('span', '', (won.includes(m.id) ? '✓ ' : '') + rank + m.n));
+        grid.append(card);
+      }
+    }
     for (const g of BG.GROUPS) {
       const sec = el('div', 'win col-hero'), row = el('div', 'col-items');
       sec.appendChild(el('div', 'col-name', t('badge.g.' + g)));
-      for (const b of BG.BADGES.filter(x => x.g === g)) {
+      for (const b of available.filter(x => x.g === g)) {
         const got = st.got[b.id], card = el('div', 'col-item' + (got ? '' : ' locked'));
         card.appendChild(el('div', 'col-pic', b.sym));
         card.appendChild(el('div', 'col-n', t('badge.' + b.id)));
@@ -669,14 +880,27 @@
   /* ---------- コースを選ぶ（旅もフリーライドも） ---------- */
   // 2026-10-21 ユーザー判断：キャラ → コース → 右回り／左回り。コースは走り出す場所と向きだけを決める（走り出したあとは分かれ道を自由に選ぶ）。
   // 右回り＝コースの始点から（周回は時計回り）、左回り＝終点から（逆向き。周回は反時計回り）
-  const courseOf = id => RQ.mapData.courses.find(c => c.id === id) || RQ.mapData.courses[0];
-  const startLabel = (c, side) => side === 'right' ? t('course.from', { place: I18N.node(c.start) }) + (c.loop ? t('course.cw') : '') : t('course.from', { place: I18N.node(c.loop ? c.start : c.end) }) + (c.loop ? t('course.ccw') : '');
+  const courseOf = id => RQ.mapData.courses.find(c => c.id === id) || (city ? null : RQ.mapData.courses[0]);
+  const startLabel = (c, side) => city?.tour && !c.loop ? c.labels.at(side==='right'?0:-1) : city ? (city.tour?'': I18N.n('Waterfront')) + t(side==='right'?'course.cw':'course.ccw') : side === 'right' ? t('course.from', { place: I18N.node(c.start) }) + (c.loop ? t('course.cw') : '') : t('course.from', { place: I18N.node(c.loop ? c.start : c.end) }) + (c.loop ? t('course.ccw') : '');
   // o.host：走っている途中にコースを替える窓（openCourseSwitch）。画面は替えず、host に同じカード・回り方・ページを出し、o.onPick(courseId, side)・o.onBack()
+  function cityMenu(host, page, options = {}) {
+    RQ.montrealMenu({
+      host, page, settings, minutes: minutesRow, badges: showBadges, race: city.tour ? showRace : null,
+      save: () => saveJSON(SETTINGS_KEY, settings),
+      back: options.onBack,
+      start: options.onPick || ((id, side) => askTrainer(() => startRide(id, side)))
+    });
+  }
   function showCourses(o = {}) {
+    if (city && o.mode==='quest') return;
     const quest = o.mode === 'quest', hero = quest ? D.HEROES[o.hero] : null, inWin = !!o.host;
     if (!inWin) { swap(null); endWorld(); U.setBg('islandMap'); screen.innerHTML = ''; }
+    if (city) {
+      if (!inWin) view = { tick() { TR.setGrade(0); } };
+      return cityMenu(o.host || screen, 'routes', o);
+    }
     const wrap = el('div', 'select courses' + (inWin ? ' course-switch-in' : ''));
-    wrap.appendChild(el('h2', null, inWin ? t('course.switchTitle') : quest ? t('course.titleQuest', { hero: hero.n }) : t('course.titleFree', { island: D.WORLD.island })));
+    wrap.appendChild(el('h2', null, inWin ? t('course.switchTitle') : quest ? t('course.titleQuest', { hero: hero.n }) : city ? (city.tour ? 'Montréal · Island network' : 'Montréal · Old Port') : t('course.titleFree', { island: D.WORLD.island })));
     if (!inWin) wrap.appendChild(minutesRow());
     if (!quest && !inWin) {
       // 走るキャラ
@@ -703,9 +927,11 @@
     const sideRow = el('div', 'minutes course-start');
     for (const [id, cls] of [['right', 'r'], ['left', 'l']]) {
       const b = el('button', 'min side-btn ' + cls + (id === side ? ' on' : ''));
-      b.onclick = () => { side = id; settings.courseSide = id; saveJSON(SETTINGS_KEY, settings); sideRow.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+      b.onclick = () => { side = id; settings.courseSide = id; saveJSON(SETTINGS_KEY, settings); sideRow.querySelectorAll('.side-btn').forEach(x => x.classList.toggle('on', x === b));
+      };
       sideRow.appendChild(b);
     }
+    if (!quest && !inWin) sideRow.append(RQ.huntOptions(settings, () => saveJSON(SETTINGS_KEY, settings)));
     wrap.appendChild(sideRow);
     // 左に島の地図（ドット絵）。選んだコースの道を重ねる。右に「1 2 3」のページと、そのページのコースのカード（スクロールさせない）
     const body = el('div', 'course-body'), mapCv = el('canvas', 'win course-map pixel'), sideCol = el('div', 'course-side');
@@ -718,7 +944,9 @@
     const go = () => (inWin ? o.onPick(sel.id, side) : askTrainer(() => (quest ? startRun(o.hero, sel.id, side) : startRide(sel.id, side))));
     const startBtn = el('button', 'go-btn'); startBtn.textContent = t(inWin ? 'course.switchGo' : 'course.start');
     startBtn.onclick = e => { e.stopPropagation(); go(); };
-    const showOnMap = () => U.drawMap(mapCv, net, { hi: sel.roads.map(n => net.byName.get(n)), lineW: 4 });
+    const showOnMap = () => {
+      U.drawMap(mapCv,net,{hi:sel.roads.map(n=>net.byName.get(n)),lineW:4});
+    };
     const pickCourse = c => {
       sel = c; settings.courseId = c.id; saveJSON(SETTINGS_KEY, settings);
       cards.forEach((card, id) => card.classList.toggle('on', id === c.id));
@@ -746,7 +974,7 @@
         const card = el('div', 'win course-card' + (c === sel ? ' on' : ''));
         // 選んだカードだけ、いちばん下に「スタート」。高さが足りないときは、高低図から縮める
         card.innerHTML = `<div class="name">${c.name}</div>`
-          + `<div class="stat">${t('course.stat', { level: c.level, km: RQ.units.dist(c.dist / 1000), up: RQ.units.elev(c.up), max: c.maxGrade, kind: c.loop ? t('course.loop') : t('course.oneWay') })}</div>`
+          + `<div class="stat">${t('course.stat', { level: c.level, km: RQ.units.dist(c.dist / 1000), up: RQ.units.elev(city?.tour&&side==='left'?c.down:c.up), max: c.maxGrade, kind: c.loop ? t('course.loop') : t('course.oneWay') })}</div>`
           + `<div class="how">${c.desc}</div><canvas></canvas>`;
         card.onclick = () => pickCourse(c);
         cards.set(c.id, card); row.appendChild(card);
@@ -776,7 +1004,7 @@
     const foot = el('div', 'course-foot');
     // 指で押す画面（タブレット・スマホ）では「矢印を押すと」（2026-11-07。パソコンはスペースキーのまま）
     const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-    if (!inWin) foot.appendChild(el('p', 'hint', quest
+    if (!inWin) foot.appendChild(el('p', 'hint', city?.tour?'Follow the highlighted route or choose a turn at a junction.':quest
       ? t(touch ? 'course.hintQuestTouch' : 'course.hintQuest', { m: settings.minutes })
       : t(touch ? 'course.hintFreeTouch' : 'course.hintFree', { effect: settings.effect })));
     const back = el('button'); back.textContent = t('ui.back'); back.onclick = inWin ? () => o.onBack() : showSelect; foot.appendChild(back);
@@ -807,8 +1035,17 @@
     const close = () => { if (switchBox) switchBox.remove(); switchBox = null; };
     showCourses({ host: switchBox, onBack: () => { close(); $('#pause').hidden = false; }, onPick: (id, side) => { close(); switchCourse(id, side); setPaused(false); } });
   }
+  function selectedCourse(courseId){
+    let course=courseOf(courseId);
+    if(city?.tour&&course.loop){
+      const first=net.roads[settings.tourStart]||net.roads[0];
+      course={...course,start:first.a,end:first.a,roads:course.roads.slice(first.id).concat(course.roads.slice(0,first.id))};
+    }
+    return course;
+  }
   function switchCourse(id, side) {
-    const course = courseOf(id), start = RQ.roadnet.courseStart(net, course, side), plan = RQ.roadnet.coursePlan(net, course, side);
+    if (city && (!courseOf(id) || !['right','left'].includes(side))) return;
+    const course = selectedCourse(id), start = RQ.roadnet.courseStart(net, course, side), plan = RQ.roadnet.coursePlan(net, course, side);
     if (rideS) { if (!view.jump(start, plan, course.name)) return; rideS.course = course; rideS.side = side; }
     else if (world) world.jump(start, plan);
     const g = outing && outing.ghost; if (g) { g.course = course.id; g.side = side; }   // ゴーストは、替えたあとのコースと向きで
@@ -839,15 +1076,17 @@
         return (Array.isArray(list) ? list : []).map(g => RQ.ghost.fromServer(net, g)).filter(g => g && g.side === dir);
       } catch (_) { return []; }
     };
+    if (city) return { same: await one(side), opp: [] };
     const [same, opp] = await Promise.all([one(side), one(side === 'left' ? 'right' : 'left')]);
     return { same, opp };
   }
   // → { ghosts（一緒に走る記録）, oncoming（反対向きの共有の記録。encounters.create に渡す） }
   async function pickGhosts(course, side, start, minutes) {
+
     let self = [];
     try { if (RQ.platform.listGhosts) self = await RQ.platform.listGhosts(net.version); } catch (_) { self = []; }
     const { same, opp } = await fetchImported(course, side);
-    try { return { ghosts: RQ.travellers.pickGhosts({ net, course, side, start, self, imported: same, seed: (Date.now() % 2147483647) | 0, sec: minutes * 60 + 300, dummies: false }), oncoming: opp }; }
+    try { return { ghosts: RQ.travellers.pickGhosts({ net, course, side, start, self: self.filter(g => !g.race && g.side === side), imported: same, seed: (Date.now() % 2147483647) | 0, sec: minutes * 60 + 300, dummies: false }), oncoming: opp }; }
     catch (e) { console.warn('ゴーストを作れなかった', e); return { ghosts: [], oncoming: [] }; }
   }
   // 終わったとき、自分の走りをゴーストとして保存する（コースを選んだ旅・フリーライドだけ。試練は保存しない）
@@ -868,19 +1107,20 @@
   const newOutingTalks = () => { talkLog.seen = []; };
   const saveTalkLog = () => saveJSON(TALKLOG_KEY, { recent: talkLog.recent, chars: talkLog.chars, story: talkLog.story });
   let talkSaveT = 10;
-  const RACES_KEY = 'rq.races';   // { 周回数: { best（最短タイム）, last（前回のタイム） } }
+  const RACES_KEY = city ? 'rq.races.canal' : 'rq.races';   // { 周回数: { best（最短タイム）, last（前回のタイム） } }
   const raceStat = laps => (loadJSON(RACES_KEY, {})[laps]) || {};
   const ordinal = I18N.ordinal;
-  const dateStr = () => new Date().toLocaleDateString(I18N.lang === 'ja' ? 'ja-JP' : 'en-GB');   // まとめの日付（言語に合わせる）
-  const raceCourse = () => courseOf(RQ.race.RACE.courseId);
+  const dateStr = () => new Date().toLocaleDateString(I18N.lang === 'fr' ? 'fr-CA' : 'en-CA');   // まとめの日付（言語に合わせる）
+  const raceCourse = () => courseOf(city ? 'canal' : RQ.race.RACE.courseId);
   function showRace() {
-    const RC = RQ.race, course = raceCourse(), laps = RC.RACE.laps, st = raceStat(laps);
+    if (city && !city.tour) return;
+    const RC = RQ.race, course = raceCourse(), laps = city ? 1 : RC.RACE.laps, st = raceStat(laps);
     swap(null); endWorld(); U.setBg('islandMap');
     screen.innerHTML = '';
     const wrap = el('div', 'select courses');
     wrap.appendChild(el('h2', null, t('race.title', { course: course.name, laps })));
     const info = el('div', 'race-info');
-    info.innerHTML = t('race.info', { km: RQ.units.dist(course.dist * laps / 1000), lap: RQ.units.dist(course.dist / 1000), up: RQ.units.elev(course.up) }) + '<br>'
+    info.innerHTML = t(city ? 'race.point' : 'race.info', { km: RQ.units.dist(course.dist * laps / 1000), lap: RQ.units.dist(course.dist / 1000), up: RQ.units.elev(course.up) }) + '<br>'
       + t('race.info2', { n: RC.RACE.opponents }) + '<br>'
       + (st.best ? t('race.best', { best: RC.mmss(st.best), last: RC.mmss(st.last) }) : t('race.never'));
     wrap.appendChild(info);
@@ -891,9 +1131,9 @@
       b.onclick = () => { settings.rideHero = id; saveJSON(SETTINGS_KEY, settings); hrow.querySelectorAll('button.who').forEach(x => x.classList.toggle('on', x === b)); };
       hrow.appendChild(b);
     }
-    wrap.appendChild(hrow);
+    if (!city) wrap.appendChild(hrow);
     const foot = el('div', 'course-foot');
-    const go = el('button', 'go-btn'); go.textContent = t('course.start'); go.onclick = () => { go.disabled = true; info.textContent = t('race.gathering'); startRace(); };
+    const go = el('button', 'go-btn'); go.textContent = t('course.start'); go.onclick = () => { askTrainer(() => { go.disabled = true; info.textContent = t('race.gathering'); startRace(); }); };
     const back = el('button'); back.textContent = t('ui.back'); back.onclick = showSelect;
     foot.appendChild(go); foot.appendChild(back);
     wrap.appendChild(foot);
@@ -909,8 +1149,9 @@
     } catch (_) { return []; }
   }
   async function startRace() {
+    if (city && !city.tour) return;
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
-    const RC = RQ.race, course = raceCourse(), laps = RC.RACE.laps, su = RC.setup(net, course, laps), st = raceStat(laps);
+    const RC = RQ.race, course = raceCourse(), laps = city ? 1 : RC.RACE.laps, su = RC.setup(net, course, laps), st = raceStat(laps);
     const mass = RQ.ui.massKg();
     const mineTime = st.last || RC.estimateTime(net, course, U.ftp(), laps, mass);   // 自分のタイム：前回、無ければ FTP からの見込み
     let own = [];
@@ -925,7 +1166,7 @@
     rideS = { race: { course, laps, su, field, hero: settings.rideHero, mineTime }, course, side: 'right', heroId: settings.rideHero, minutes: 180 };
     rec = newRec(); hourReset();
     swap(RQ.views.ride(screen, { net, name: course.name, heroId: rideS.heroId, effect: settings.effect / 100, mode: 'grade', dots: dotsNow(),
-      race: { su, ghosts: field, laps, countdown: RC.RACE.countdown } },
+      cyclist: city ? settings.cyclist : null, race: { su, ghosts: field, laps, countdown: RC.RACE.countdown } },
       { onGo: () => { rec = newRec(); photo = newPhoto('race', t('race.photo', { course: course.name })); }, onEnd: r => finishRace(true, r) }));
   }
   function finishRace(done, r) {
@@ -952,7 +1193,7 @@
     const stats = loadJSON(RACES_KEY, {}); stats[laps] = { best: newBest ? time : st.best, last: time }; saveJSON(RACES_KEY, stats);
     // 自分のレースの記録：ローカルに残し、次の相手になる。共有が有効なら上げる（ほかの人の相手になる）
     try {
-      const g = RC.raceGhost(net, rc.samples, time, laps, { name: playerName(), hero: rs.heroId });
+      const g = RC.raceGhost(net, rc.samples, time, laps, { name: playerName(), hero: rs.heroId, course: course.id });
       window.__rq.lastGhost = g;
       if (RQ.platform.saveGhost) RQ.platform.saveGhost(g).catch(() => {});
       if (settings.shareUrl && settings.shareAuto !== false && RQ.platform.shareUpload) RQ.platform.shareUpload({ url: settings.shareUrl, ghost: g }).catch(() => {});
@@ -979,19 +1220,71 @@
     view = { kind: 'raceResult', win: rank <= 3, tick() { TR.setGrade(0); } };   // 結果のジングル：3位以内とそれ以外（renderer/audio/recordings.js の SCENES.raceEnd）
   }
 
+  function freeRideEvents(rs, hunt) {
+    const due = C.rideHunts(settings.huntFrequency);
+    const announced = new Set();
+    const records = loadJSON(RECORD_KEY, []);
+    let nextCheck = 15;
+    rs.facts = { freeRide: true, monsters: [] };
+    return {
+      hunt(ride, speed) {
+        if (!due(ride, speed, !settings.noMonsters && S.power > 0)) return null;
+        const won = RQ.badges.load(loadJSON(BADGE_KEY, null)).c.monsters;
+        const encounter = hunt([...won, ...rs.facts.monsters], net.roads[ride.road]);
+        const duel = C.createRun({heroId: rs.heroId, minutes: rs.minutes, encounter, prog: heroProg(rs.heroId)});
+        C.skipField(duel); // The rider has already warmed up on the road.
+        return {
+          setup: C.battleSetup(duel),
+          finish(result) {
+            C.finishBattle(duel, result);
+            if (result.skipped) return;
+            const {monsters, crits, stars, bossWins, eliteWins} = questFacts(duel.stats, [], true, rs.heroId);
+            rs.facts = mergeFacts([rs.facts, {monsters, crits, stars, bossWins, eliteWins}]);
+            nextCheck = 0;
+          }
+        };
+      },
+      medal() {
+        const sec = rec.samples.length;
+        if (sec < nextCheck) return;
+        nextCheck = sec + 15;
+        // Preview against saved totals. Only the final report commits this ride.
+        const current = {day: RQ.habit.dayKey(rec.date), min: Math.round(sec / 60), km: (rec.dist / 1000).toFixed(1)};
+        const fresh = badgesAfter(rs, {sec}, [current, ...records], {}, true)
+          .filter(id => !announced.has(id));
+        if (!fresh.length) return;
+        fresh.forEach(id => announced.add(id));
+        RQ.sfx.play('levelup');
+        return '★ ' + fresh.map(id => t('badge.' + id)).join(' · ');
+      }
+    };
+  }
+
   async function startRide(courseId, side = 'right') {
+    if (city && (rideS || !courseOf(courseId) || !['right','left'].includes(side))) return;
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
     if (RQ.platform.hideNote) RQ.platform.hideNote();   // 走り始めたら、つなげない案内の帯を閉じる（B10）
     hourReset();   // 空の時刻は、走り始めた時刻の分で決めた所から（tod.js の startSec）
-    const course = courseOf(courseId), start = RQ.roadnet.courseStart(net, course, side), { ghosts, oncoming } = await pickGhosts(course, side, start, settings.minutes);
+    const course=selectedCourse(courseId);
+    function followExit(exit){
+      const next=RQ.mapData.courses.find(c=>c.roads.includes(net.roads[exit.road].key));
+      const side=exit.dir>0?'right':'left';
+      const {seq,loop}=RQ.roadnet.coursePlan(net,next,side);
+      const i=seq.findIndex(leg=>leg.road===exit.road);
+      rideS.course=next;rideS.side=side;
+      outing.course=next.id;outing.ghost={course:next.id,side};
+      return {name:next.name,loop,seq:loop?seq.slice(i).concat(seq.slice(0,i)):seq.slice(i)};
+    }
+    const {hunt} = city || (await import('./game/monsters.mjs')).installHunts(D, I18N.lang === 'fr');
+    const start=RQ.roadnet.courseStart(net,course,side),{ghosts,oncoming}=await pickGhosts(course,side,start,settings.minutes);
     leaveRun();
     rideS = { course, side, heroId: settings.rideHero, minutes: settings.minutes };
     rec = newRec(); photo = newPhoto('ride', course.name); rideS.mark = mark();
     outing = { parts: [], ghost: { course: course.id, side }, hero: settings.rideHero, course: course.id }; newOutingTalks();
-    swap(RQ.views.ride(screen, { net, start, plan: RQ.roadnet.coursePlan(net, course, side), ghosts, encounters: RQ.encounters.create({ net, ghosts, oncoming, seed: (Date.now() % 2147483647) | 0 }), talkLog, name: course.name, heroId: rideS.heroId, minutes: rideS.minutes, effect: settings.effect / 100, mode: settings.rideMode, ergPct: settings.ergPct, dots: dotsNow() },
-      { onEnd: r => finishRide(true, r), onErg: pct => { settings.ergPct = pct; saveJSON(SETTINGS_KEY, settings); },
+    swap(RQ.views.ride(screen, { net, start, plan: RQ.roadnet.coursePlan(net, course, side), ghosts, encounters: city ? null : RQ.encounters.create({ net, ghosts, oncoming, seed: (Date.now() % 2147483647) | 0 }), talkLog: city ? null : talkLog, name: course.name, heroId: rideS.heroId, cyclist: city ? settings.cyclist : null, onBranch: city?.tour?followExit:null, goal: city?.tour && settings.fullLap!==false ? course.dist : null, minutes: rideS.minutes, effect: settings.effect / 100, mode: settings.rideMode, ergPct: settings.ergPct, dots: dotsNow() },
+      { events: freeRideEvents(rideS, hunt), onEnd: r => finishRide(true, r), onErg: pct => { settings.ergPct = pct; saveJSON(SETTINGS_KEY, settings); },
         // 選んだ時間を走りきった：止めずに「これで終わる／続けて走る（A 自由に走る／B 旅に出る）」を選ぶ（2026-10-22 ユーザー判断。design.md §4.14）
-        onTimeUp: () => { const rs = rideS; if (!rs) return; rs.timeUp = true;
+        onTimeUp: city ? null : () => { const rs = rideS; if (!rs) return; rs.timeUp = true;
           askMoreWin(screen.querySelector('.ride') || screen, t('more.rideDone', { m: rs.minutes }), {
             onA: mode => { closeRide(); freeSeg = { mode, m: mark() }; if (view && view.setMode) view.setMode(mode, settings.ergPct); },
             onB: (heroId, minutes) => { const pos = view && view.position ? view.position() : null; closeRide(); swap(null); rideS = null; startQuestHere(heroId, minutes, pos); } }); } }));
@@ -1000,16 +1293,18 @@
     const rs = rideS; if (!rs || !rec) return showSelect();
     const hero = D.HEROES[rs.heroId], c = rs.course, side = startLabel(c, rs.side);
     let gain = 0; rec.samples.forEach((s, i) => { if (i && s.alt != null) gain += Math.max(0, s.alt - rec.samples[i - 1].alt); });
+    const rider = city && RQ.cyclists.rider(settings.cyclist);
+    const minutes = Math.round(rec.samples.length / 60);
     const km = RQ.units.dist(rec.dist / 1000, 2), gainS = RQ.units.elev(gain);   // 表示の単位（RQ.units）
     showReport({
-      hero: rs.heroId, cleared: done, course: c.id, ghost: { course: c.id, side: rs.side }, facts: { islandLoop: c.id === 'around' && rec.dist >= c.dist },
+      hero: rs.heroId, cleared: done, course: c.id, ghost: { course: c.id, side: rs.side }, facts: { ...rs.facts, islandLoop: (c.id === 'around' || c.id === 'tour') && rec.dist >= c.dist },
       story: { kind: 'ride', hero: heroFacts(rs.heroId), cleared: !!done, course: c.name },
       title: done ? t('ride.report') : t('ride.reportPart'),
-      sub: () => t('ride.reportSub', { date: dateStr(), island: D.WORLD.island, course: c.name, side, m: rs.minutes, hero: hero.n }),
+      sub: tr => t('ride.reportSub', { date: dateStr(), island: D.WORLD.island, course: c.name, side, duration: U.mmss(tr.sec), hero: rider?.name || hero.n }),
       king: tr => t('ride.king', { island: D.WORLD.island, km, gain: gainS, tss: tr.tss }),
       game: [[t('rep.course'), t('ride.courseSide', { course: c.name, side: rs.side === 'right' ? t('ride.cw') : t('ride.ccw') })], [t('rep.dist'), km], [t('rep.gain'), gainS]],
       stravaText: tr => [t('ride.stravaTitle', { course: c.name }), '',
-        t('ride.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: rs.minutes, side }),
+        t('ride.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: minutes, side }),
         t('ride.stravaKm', { km, gain: gainS, v: RQ.mapData.island.vScale }),
         `NP ${tr.np} W・IF ${tr.IF.toFixed(2)}・TSS ${tr.tss}・${tr.kj} kJ`].join('\n'),
     });
@@ -1025,13 +1320,14 @@
   // 試練の前に挑む主人公を選ぶ（2026-10-28 ユーザー判断。前は選ぶ画面がなく、走る主人公が設定の rideHero のままだった）。
   // 選んだ主人公で走り、ペースメーカーにはその職業を並べず、試練のあとの1戦と、続けて走る旅の最初の候補もその主人公
   function pickTrialHero() {
+    if (city) return;
     if (screen.querySelector('.hero-pick')) return;
     healthNotice('rq.healthTrialSeen', pickTrialHero2);   // 試練の前の健康の注意（最初の 1 回。H1）。見たことがあれば、すぐ選ぶ窓へ
   }
   function pickTrialHero2() {
     if (screen.querySelector('.hero-pick')) return;
     U.heroPick(screen, { hero: settings.trialHero || D.HERO_PLAY[0], minuteList: [], title: t('trial.who'), go: t('trial.go'),
-      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `Lv ${hp.level}${t('ui.sep')}${D.PLANS[D.HEROES[id].plan].n}` }; }),
+      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `${t('ui.level')} ${hp.level}${t('ui.sep')}${D.PLANS[D.HEROES[id].plan].n}` }; }),
       onGo: id => { settings.trialHero = id; saveJSON(SETTINGS_KEY, settings); askTrainer(() => showTrial(id)); }, onBack: () => {} });
   }
   // 走り始める前に、トレーナーにつながっているか（2026-11-12 売る前の見直し B1：つながず「つながずに試す」もオフのままスタートすると、
@@ -1052,6 +1348,7 @@
     (canBt ? box.querySelector('.ask-connect') : s).focus();
   }
   function showTrial(heroId = settings.trialHero) {
+    if (city) return;
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
     leaveRun(); hourReset();
     if (RQ.platform.hideNote) RQ.platform.hideNote();   // 案内の帯を閉じる（B10）
@@ -1069,7 +1366,7 @@
         if (ftp) {
           $('#ftp').value = ftp; saveSettings();
           const hist = loadJSON(FTP_KEY, []);
-          hist.unshift({ date: new Date().toLocaleDateString('ja-JP'), ftp });
+          hist.unshift({ date: new Date().toLocaleDateString('en-CA'), ftp });
           saveJSON(FTP_KEY, hist.slice(0, 50));
         }
         trialInfo = { ftp, prevFtp, best1: tr && tr.best1, level: tr && tr.level };
@@ -1121,7 +1418,8 @@
   }
 
   /* ---------- 1戦だけ（練習）。選ぶ画面のボタンはなくした（2026-10-22 ユーザー判断）。テストとスクショ用に __rq.practice で残す ---------- */
-  function practice(heroId, foe, setNo) {   // foe・setNo：相手とプランのセットを決めて試すとき（テスト用）
+  function practice(heroId, foe, setNo) {
+    if (city) return;   // foe・setNo：相手とプランのセットを決めて試すとき（テスト用）
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
     const setup = C.practiceSetup(heroId, Math.random, setNo);
     if (foe) setup.waves.forEach(w => { if (w.foes.length === 1) w.foes = [foe]; });
@@ -1134,6 +1432,7 @@
   /* ---------- その日の旅 ---------- */
   let questGhost = null;   // 旅で走っているコースと向き（ゴーストの保存に使う）
   async function startRun(heroId, courseId = settings.courseId, side = 'right') {
+    if (city) return;
     if (resumeHold()) return;   // 読み直したあと、前の走りをどうするか選ぶまで（と、保存のまとめを出し終えるまで）は新しく走り始めない（85B）
     if (RQ.platform.hideNote) RQ.platform.hideNote();   // 案内の帯を閉じる（B10）
     hourReset();   // 空の時刻は、走り始めた時刻の分で決めた所から（tod.js の startSec）
@@ -1159,7 +1458,8 @@
     if (s.type === 'field') view = RQ.views.field(layer, run, { onEnd: () => nextSegment(), world });
     else {
       view = RQ.views.battle(layer, C.battleSetup(run), {
-        onEnd: r => { C.finishBattle(run, r); nextSegment(); },
+        cyclist: run.cyclist,
+        onEnd: r => { C.finishBattle(run, r); nextSegment(); if (city) snapshot(); },
       });
     }
   }
@@ -1173,14 +1473,15 @@
   // 勲章（2026-10-24）に使う、旅1つぶんのこと
   function questFacts(st, ups, cleared, heroId) {
     const bt = st.battles || [];
-    return { quest: true, questDone: !!cleared, heroes: [heroId], crits: st.crits || 0, stars: st.battleStars || 0,
+    const monsters = bt.filter(b => b.defeated && !b.skipped).flatMap(b => b.foes).filter(id => D.ENEMIES[id]?.sprite);
+    return { monsters, quest: true, questDone: !!cleared, heroes: [heroId], crits: st.crits || 0, stars: st.battleStars || 0,
       bossWins: bt.filter(b => b.kind === 'boss' && b.defeated).length, eliteWins: bt.filter(b => b.kind === 'elite' && b.defeated).length,
       perfect: !!cleared && (st.drums || 0) > 0 && (st.battleStars || 0) >= st.drums && !st.skipped, legend: (ups || []).some(u => u.legend) };
   }
   function mergeFacts(list) {
-    const f = { heroes: [] };
+    const f = { heroes: [], monsters: [] };
     for (const x of list) for (const [k, v] of Object.entries(x)) {
-      if (k === 'heroes') f.heroes.push(...v); else if (typeof v === 'number') f[k] = (f[k] || 0) + v; else f[k] = f[k] || v;
+      if (k === 'heroes' || k === 'monsters') f[k].push(...v); else if (typeof v === 'number') f[k] = (f[k] || 0) + v; else f[k] = f[k] || v;
     }
     return f;
   }
@@ -1188,10 +1489,10 @@
     if (run && run.trial) return closeTrial();
     if (!run || run.closed || !outing) return; run.closed = true;
     const prog = C.progressOf(run); saveHeroProg(run.heroId, prog);   // 旅が終わった時点で保存（あとで閉じても走ったぶんは残る）
-    outing.parts.push({ kind: 'quest', heroId: run.heroId, minutes: Math.round(run.total / 60), cleared: !!run.done, score: C.score(run), stars: run.stats.stars, wins: run.stats.wins, fled: run.stats.fled, skipped: run.stats.skipped || 0,
+    outing.parts.push({ kind: 'quest', heroId: run.heroId, cyclist: run.cyclist, minutes: Math.round(run.total / 60), cleared: !!run.done, score: C.score(run), stars: run.stats.stars, wins: run.stats.wins, fled: run.stats.fled, skipped: run.stats.skipped || 0,
       battleSec: run.stats.battleSec, battles: run.stats.battles, prog, ups: run.levelUps, facts: questFacts(run.stats, run.levelUps, !!run.done, run.heroId), ...span(run.mark) });
   }
-  function closeRide() { if (!rideS || rideS.closed || !outing) return; rideS.closed = true; outing.parts.push({ kind: 'ride', course: rideS.course, side: rideS.side, minutes: rideS.minutes, ...span(rideS.mark) }); }
+  function closeRide() { if (!rideS || rideS.closed || !outing) return; rideS.closed = true; outing.parts.push({ kind: 'ride', facts: { ...rideS.facts, freeRide: span(rideS.mark).sec >= 300 }, course: rideS.course, side: rideS.side, minutes: rideS.minutes, ...span(rideS.mark) }); }
   function closeFree() { if (!freeSeg || !outing) return; outing.parts.push({ kind: 'free', mode: freeSeg.mode, ...span(freeSeg.m) }); freeSeg = null; }
   // 「これで終わる／続けて走る」→「A 自由に走る／B 旅に出る」→（A）「ERG／勾配」・（B）キャラと時間。もどるで1つ前へ
   function askMoreWin(host, title, { onA, onB }) {
@@ -1200,7 +1501,7 @@
     const freeWin = () => U.pickWin(host, { title: t('more.free'), note: t('more.freeNote'),
       buttons: [['ERG', () => onA('erg')], [t('more.grade'), () => onA('grade')], [t('more.back'), more]] });
     const heroWin = () => U.heroPick(host, { minutes: settings.minutes, minuteList: C.MINUTES, hero: run ? run.heroId : rideS ? rideS.heroId : null,   // 最初は今走っているキャラ
-      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `Lv ${hp.level}${t('ui.sep')}${t('sel.toBoss', { m: toBoss(hp) })}` }; }),
+      heroes: D.HERO_PLAY.map(id => { const hp = heroProg(id); return { id, lv: `${t('ui.level')} ${hp.level}${t('ui.sep')}${t('sel.toBoss', { m: toBoss(hp) })}` }; }),
       onGo: (heroId, minutes) => { settings.minutes = minutes; saveJSON(SETTINGS_KEY, settings); onB(heroId, minutes); }, onBack: more });
     top();
   }
@@ -1209,19 +1510,38 @@
     closeQuest();
     const layer = world ? world.layer : screen;
     layer.innerHTML = '';
-    view = RQ.views.extra(layer, { mode: 'wait', pct: Math.round(D.ERG_REST * 100), grade: () => (world ? world.grade() : 0), effect: settings.effect / 100,
+    view = RQ.views.extra(layer, { mode: 'wait', pct: city ? settings.ergPct : Math.round(D.ERG_REST * 100), grade: () => (world ? world.grade() : 0), effect: settings.effect / 100,
       km: () => (freeSeg ? span(freeSeg.m).km : 0) }, { onEnd: () => finishOuting(true) });
+    if (city) {
+      freeSeg = { mode: settings.rideMode, m: mark() };
+      view.setMode(freeSeg.mode);
+      snapshot();
+      return;
+    }
     askMoreWin(layer, t(run && run.trial ? 'more.trialDone' : 'more.questDone'), {
       onA: mode => { freeSeg = { mode, m: mark() }; view.setMode(mode); },
       onB: (heroId, minutes) => { const ex = world && world.extras(), pos = ex ? { road: ex.road, s: ex.s, dir: ex.dir } : null; startQuestHere(heroId, minutes, pos); },
     });
   }
   // B：今いる所と向きのまま、新しい旅をはじめから（コース選び・右回り／左回りは出さない）。記録・写真・その日の走りはそのまま続ける
-  function startQuestHere(heroId, minutes, start) {
-    run = C.createRun({ heroId, minutes, prog: heroProg(heroId), talkLog, cont: true, areaNow: areaNow(start) }); run.mark = mark();   // 続けて走る旅：話の記録は同じもの（同じセリフをくり返さない）
+  function beginQuest(heroId, minutes, start) {
+    let encounter;
+    if (city) {
+      const won = RQ.badges.load(loadJSON(BADGE_KEY, null)).c.monsters;
+      const recent = outing.parts.flatMap(p => p.facts?.monsters || []);
+      encounter = city.hunt([...won, ...recent], net.roads[start.road]);
+    }
+    const cyclist = RQ.cyclists.resolve(null, heroId);
+    run = C.createRun({ heroId, minutes, encounter, prog: heroProg(heroId), talkLog, cont: true, areaNow: areaNow(start) });
+    if (cyclist) run.cyclist = cyclist.id;
+    run.mark = mark();
+  }
+  function startQuestHere(heroId, minutes, start, current = null) {
+    if (city && !current) return;
+    beginQuest(heroId, minutes, start);
     const st = start || (world && (e => ({ road: e.road, s: e.s, dir: e.dir }))(world.extras())) || RQ.roadnet.courseStart(net, courseOf(settings.courseId), 'right');
     swap(null); endWorld();
-    world = RQ.world.create(screen, { net, start: st, heroId, dots: dotsNow(), ghosts: [], encounters: RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
+    world = RQ.world.create(screen, { net, start: st, current, heroId, cyclist: run.cyclist, dots: dotsNow(), ghosts: [], encounters: city ? null : RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
     nextSegment();
   }
   // 最後のまとめ：区切りが1つだけなら今までのまとめ（旅・フリーライド）、2つ以上なら合算のまとめ
@@ -1240,27 +1560,28 @@
   function showOutingReport(cleared) {
     const P = outing.parts, quests = P.filter(p => p.kind === 'quest'), lastQ = quests[quests.length - 1], trialP = P.find(p => p.kind === 'trial');
     let qi = 0;
-    const label = p => p.kind === 'quest' ? t('out.quest', { hero: D.HEROES[p.heroId].n }) : p.kind === 'trial' ? t('out.trial') : p.kind === 'ride' ? t('out.ride') : t('out.free');
+    const riderName = p => RQ.cyclists.rider(p.cyclist)?.name || D.HEROES[p.heroId].n;
+    const label = p => p.kind === 'quest' ? t('out.quest', { hero: riderName(p) }) : p.kind === 'trial' ? t('out.trial') : p.kind === 'ride' ? t('out.ride') : t('out.free');
     const rows = P.flatMap(p => p.kind === 'trial' ? [[t('out.trial'), p.ftp ? t('out.trialRow', { ftp: p.ftp, best1: p.best1, n: p.level }) : t('trialRep.noFtp')], ...p.battle] : [p.kind === 'quest'
-      ? [t('out.questN', { n: ++qi, hero: D.HEROES[p.heroId].n }), t('out.questRow', { m: p.minutes, part: p.cleared ? '' : t('out.part'), score: p.score, stars: p.stars, wins: p.wins, fled: p.fled, lv: p.prog.level, boss: toBoss(p.prog) }) + (p.skipped ? t('out.skipped', { n: p.skipped }) : '')]
+      ? [t('out.questN', { n: ++qi, hero: riderName(p) }), t('out.questRow', { m: p.minutes, part: p.cleared ? '' : t('out.part'), score: p.score, stars: p.stars, wins: p.wins, fled: p.fled, lv: p.prog.level, boss: toBoss(p.prog) }) + (p.skipped ? t('out.skipped', { n: p.skipped }) : '')]
       : p.kind === 'ride' ? [t('out.ride'), `${p.course.name} ${U.mmss(p.sec)}・${RQ.units.dist(p.km, 2)}`]
       : [t('out.freeDone'), `${p.mode === 'erg' ? 'ERG' : t('more.grade')} ${U.mmss(p.sec)}・${RQ.units.dist(p.km, 2)}`]]);
     const upText = quests.map(p => {
       if (!p.ups.length) return '';
       const items = p.ups.flatMap(u => u.items), last = p.ups[p.ups.length - 1].to;
-      return (p.ups.some(u => u.legend) ? t('up.legend') : '') + t('up.level', { hero: D.HEROES[p.heroId].n, lv: last, phase: D.PHASES[last - 1] }) + (items.length ? t('up.items', { items: items.map(it => it.n).join(t('ui.and')) }) : '');
+      return (p.ups.some(u => u.legend) ? t('up.legend') : '') + t('up.level', { hero: riderName(p), lv: last, phase: D.PHASES[last - 1] }) + (items.length ? t('up.items', { items: items.map(it => it.n).join(t('ui.and')) }) : '');
     }).join('');
     const min = rec ? Math.round(rec.samples.length / 60) : 0, names = P.map(label).join('・');
     showReport({
       hero: (lastQ || {}).heroId || outing.hero, cleared, course: outing.course, ghost: outing.ghost, levelUp: quests.some(p => p.ups.length), feel: quests.length > 0,
-      facts: mergeFacts([...quests.map(p => p.facts || {}), ...P.filter(p => p.kind === 'trial').map(p => p.facts), ...P.filter(p => p.kind === 'ride').map(p => ({ islandLoop: p.course.id === 'around' && p.km * 1000 >= p.course.dist }))]),
+      facts: mergeFacts([...quests.map(p => p.facts || {}), ...P.filter(p => p.kind === 'trial').map(p => p.facts), ...P.filter(p => p.kind === 'ride').map(p => ({ ...p.facts, islandLoop: (p.course.id === 'around' || p.course.id === 'tour') && p.km * 1000 >= p.course.dist }))]),
       story: { kind: 'outing', hero: lastQ ? heroFacts(lastQ.heroId) : null, cleared: !!cleared, ...questStory({ battles: quests.flatMap(p => p.battles || []), wins: quests.reduce((a, p) => a + p.wins, 0), fled: quests.reduce((a, p) => a + p.fled, 0), stars: quests.reduce((a, p) => a + p.stars, 0) }, quests.flatMap(p => p.ups)), score: quests.length ? quests.reduce((a, p) => a + p.score, 0) : null,
         trial: trialP && trialP.ftp ? { ftp: trialP.ftp, prev: trialP.prevFtp } : null },
       title: t('out.title', { names }),
       sub: () => t('out.sub', { date: dateStr(), island: D.WORLD.island, m: min, diff: t('diff.' + U.difficulty()) }),
-      king: tr => (trialP && trialP.ftp ? t('out.kingTrial', { ftp: trialP.ftp }) : '') + (lastQ ? t('out.kingHero', { hero: D.HEROES[lastQ.heroId].n }) : t('out.kingIsland', { island: D.WORLD.island })) + t('out.kingTss', { tss: tr.tss }) + upText,
+      king: tr => (trialP && trialP.ftp ? t('out.kingTrial', { ftp: trialP.ftp }) : '') + (lastQ ? t('out.kingHero', { hero: riderName(lastQ) }) : t('out.kingIsland', { island: D.WORLD.island })) + t('out.kingTss', { tss: tr.tss }) + upText,
       game: rows,
-      stravaText: tr => [`Ride on Quest: ${names}`, '', t('out.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: min }),
+      stravaText: tr => [`Vélo 514: ${names}`, '', t('out.stravaSub', { sub: t('sel.subtitle'), island: D.WORLD.island, m: min }),
         ...rows.map(r => `${r[0]}: ${r[1]}`), `NP ${tr.np} W・IF ${tr.IF.toFixed(2)}・TSS ${tr.tss}・${tr.kj} kJ`].join('\n'),
     });
   }
@@ -1374,15 +1695,15 @@
   // o.sub・o.king・o.stravaText はトレーニングの計算結果 t を受け取る関数
   // 勲章（2026-10-24 ユーザー判断。renderer/game/badges.js）：まとめのたびに、その回のことを足して数え、新しく取った勲章の ID を返す。
   // その回のこと：o.facts（旅・試練・レース・島一周）と、記録から分かること（秒・獲得標高・通った道）
-  function badgesAfter(o, tr, recs, up) {
+  function badgesAfter(o, tr, recs, up, preview = false) {
     try {
       const smp = rec.samples, roads = {};
       let gain = 0; smp.forEach((x, i) => { if (i && x.alt != null && smp[i - 1].alt != null) gain += Math.max(0, x.alt - smp[i - 1].alt); });
       for (const x of smp) if (x.rd != null) { const r = roads[x.rd] || (roads[x.rd] = { lo: Infinity, hi: -Infinity }); r.lo = Math.min(r.lo, x.rs); r.hi = Math.max(r.hi, x.rs); }
-      const done = Object.entries(roads).filter(([i, r]) => net.roads[i] && r.hi - r.lo >= net.roads[i].len * 0.6).map(([i]) => +i);   // 道の6割以上を通った道
+      const done = Object.entries(roads).filter(([i, r]) => net.roads[i] && r.hi - r.lo >= net.roads[i].len * 0.6).map(([i]) => saveMap.ids[i]);   // 道の6割以上を通った道
       const facts = { ...(o.facts || {}), sec: tr.sec, gain, roads: done, ftpUp: !!((o.facts || {}).ftpUp || up.ups) };
-      const r = RQ.badges.update(loadJSON(BADGE_KEY, null), facts, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
-      saveJSON(BADGE_KEY, r.state);
+      const r = RQ.badges.update(saveMap.badges(loadJSON(BADGE_KEY, null)), facts, recs, { goal: RQ.habit.goalOf(settings.weekGoal), roadsTotal: net.roads.length });
+      if (!preview) saveJSON(BADGE_KEY, r.state);
       return r.fresh;
     } catch (e) { console.error('勲章を数えられなかった', e); return []; }
   }
@@ -1414,7 +1735,7 @@
     if (o.feel && feelWorth()) return askFeel(o);
     const ftp = U.ftp(), tr = RQ.training.summarize(rec.samples, ftp);
     const recs = loadJSON(RECORD_KEY, []);
-    recs.unshift({ date: rec.date.toLocaleDateString('ja-JP'), day: RQ.habit.dayKey(rec.date), hero: o.hero, course: o.course, min: Math.round(tr.sec / 60), km: (rec.dist / 1000).toFixed(1), avgW: tr.avgP, np: tr.np, tss: tr.tss, kj: tr.kj, cleared: o.cleared });
+    recs.unshift({ ...(city && run?.encounter ? { questStart: rec.t0 } : {}), date: rec.date.toLocaleDateString('en-CA'), day: RQ.habit.dayKey(rec.date), hero: o.hero, course: o.course, min: Math.round(tr.sec / 60), km: (rec.dist / 1000).toFixed(1), avgW: tr.avgP, np: tr.np, tss: tr.tss, kj: tr.kj, cleared: o.cleared });
     saveJSON(RECORD_KEY, recs.slice(0, 400));   // 続けた日数を数えるので、多めに残す
     // プレイヤーの経験値（TSS）。レベルが上がったら FTP を上げる（次の旅から効く。まとめの計算は今の FTP のまま）
     const pl = loadJSON(PLAYER_KEY, { xp: 0 }), up = RQ.progress.addXp(pl.xp, tr.tss);
@@ -1431,13 +1752,17 @@
     { const nb = badgesAfter(o, tr, recs, up); if (nb.length) game.push([t('badge.new'), nb.map(id => `${RQ.badges.BADGES.find(b => b.id === id).sym} ${t('badge.' + id)}`).join('　')]); }   // 新しく取った勲章
     saveGhost(o);
     saveRideMetrics(rec.samples, rec.t0, ftp, o.kind || null);   // 月のレポート（試作）の走りの数値
+    const reportRider = RQ.cyclists.resolve(run?.cyclist, o.hero || settings.rideHero);
     const samples = rec.samples, dist = rec.dist, startMs = rec.t0, stravaText = o.stravaText(tr) + '\n' + t('sum.stravaLink', { url: RQ.pages.play });   // 説明の終わりに紹介ページ（2026-10-25 ユーザー要望）
     const storyP = askStory(o, tr, samples, dist).then(story => (story ? RQ.storyFacts.withStory(stravaText, story) : null));   // 冒険記入りの文（届かなければ null）
     const fitDesc = text => text.split('\n').slice(2).filter(Boolean).join(' / ');
     run = null; rec = null; rideS = null; outing = null; freeSeg = null; swap(null); endWorld(); resumeDone();   // 控え（rq.resume）は、FIT を書けてから消す（下の saveThenClear。2026-11-11 見直し A1）
     const clearAfter = save => RES.saveThenClear(LS, startMs, save);
     const fitness = { series: RQ.fitness.series(recs), weekly: RQ.fitness.weekly(recs), now: RQ.fitness.now(recs) };   // 体力の推移（今日の旅も入れて）
-    swap(RQ.views.summary(screen, { stravaText, title: o.title, sub: o.sub(tr), samples, ftp, hrMax: settings.hrMax || 185, rider: RQ.ui.riderKg(), dist, king, game, fitness, onBack: showSelect }));
+    swap(RQ.views.summary(screen, {
+      cyclist: reportRider.id,
+      onAgain: city?.tour && o.story?.kind === 'ride' ? () => askTrainer(() => startRide(o.course, o.ghost.side)) : null,
+      stravaText, title: o.title, sub: o.sub(tr), samples, ftp, hrMax: settings.hrMax || 185, rider: RQ.ui.riderKg(), dist, king, game, fitness, onBack: showSelect }));
     { const sv = view; storyP.then(text => { if (text && sv.setStravaText) { sv.setStravaText(text); window.__rq.storyText = text; } }); }
     if (saveFailed && !saveWarned) { saveWarned = true; U.pickWin(screen, { title: t('store.fullTitle'), note: t('store.full'), buttons: [['OK', null]] }); }   // 記録を書けなかった（A7）   // 届いたら「説明をコピー」の中身を差し替える
     const ph = photo; photo = null;
@@ -1534,6 +1859,7 @@
   // （戦闘のドラム・3D の世界も止まる。記録の時刻は一時停止と同じく pauseMs でずらすので、FIT は1つのまま）。漕ぎ出したら続ける。レースは止めない
   const AUTO_PAUSE = 2;
   let still = 0, autoPaused = false;
+  let lastRideSample = -Infinity;
   const ERG_OFF_SEC = 20; let ergOff = 0;   // ERG の目標とパワーが離れている秒数
   // 時計の中の例外で、毎コマの処理（HUD・戦闘・負荷の頼み）が止まらないようにする（2026-11-07 試走「画面表示が変わらないのに ERG が強いまま」）。
   // 部分ごとに捕まえて記録し（window.__rq.errors と Bluetooth の記録）、次のコマも続ける。負荷の頼みが止まったら、trainer.js の見張りが ERG を下げる
@@ -1591,13 +1917,26 @@
     RQ.hud.show(!!(run || rideS || trialOn || (view && view.kind === 'battle')));
     // 回転数を送らないトレーナー（2026-11-11 売る前の見直し A4）：つなぐたびに 1 回、走っている間に窓で説明する（HUD の注意は、届くまで出し続ける）
     if (S.noCad && !S.noCadTold && (run || rideS || trialOn)) { S.noCadTold = true; U.pickWin(screen, { title: t('noCad.title'), note: t('noCad.text'), cls: 'nocad-ask', buttons: [['OK', null]] }); }
+    updateControls(now, !!(run || rideS || trialOn));
     const pb = !(run || rideS || trialOn) || paused; if ($('#b-pause').hidden !== pb) $('#b-pause').hidden = pb;
     RQ.music.scene(sceneOf());
     { const ok = uturnOk(); if (uturnBtn.hidden === ok) uturnBtn.hidden = !ok; if (ok) { const w = reverser().reverseWait() > 0; if (uturnBtn.disabled !== w) uturnBtn.disabled = w; } }
     ftpBox.hidden = !ftpAdjustable();
-    skipBtn.hidden = !(run && !run.done && !paused && view && view.kind === 'battle' && view.canSkip && view.canSkip());
+    skipBtn.hidden = !(((run && !run.done) || rideS) && !paused && view && view.kind === 'battle' && view.canSkip && view.canSkip());
     if (!ftpBox.hidden) ftpBox.querySelector('b').textContent = `${U.ftp()} W`;
     const h = (world && world.hudInfo()) || (view && view.hudInfo && view.hudInfo()) || { ele: 0, grade: S.grade, v };   // 3D の中では、その速さ
+    if (city) RQ.synth.wind(!halt && rideS && view?.kind === 'ride' && !document.hidden
+      ? h.v * settings.windVol / 100 : 0);
+    // Pair the displayed road speed and grade with the existing local FTMS
+    // log. No location or rider weight. Skip pauses and background catch-up.
+    if (draw && !halt && (world || view?.hudInfo) && S.src === 'ble' &&
+        S.proto === 'FTMS' && now - lastRideSample >= 1000) {
+      lastRideSample = now;
+      TR.note('ridePhysics', JSON.stringify({
+        kph: +(h.v * 3.6).toFixed(2), grade: +h.grade.toFixed(5),
+        watts: S.power, cadence: S.cad, stale: !!S.stale
+      }));
+    }
     {
       // 残り時間：旅は旅の終わりまで（戦闘中はその経過も引く）、フリーライドは選んだ時間まで、1戦だけはその戦闘の終わりまで
       const left = run ? (run.done ? null : Math.min(run.total, run.endPlan || Infinity) - run.clock - (view && view.elapsed ? view.elapsed() : 0))   // 組んだ長さ（見通し）まで
@@ -1611,6 +1950,7 @@
         note: S.stale ? t('hud.noData') : S.re.trainer || S.re.hr || S.re.pm ? t('hud.reconnect') : S.noCad ? t('hud.noCad') : autoPaused ? t('hud.autoPause') : ergOff >= ERG_OFF_SEC ? t('hud.ergOff') : '' });
     }
     $('#m-power').textContent = Math.round(S.power);
+    if (!$('#settings').hidden) showPowerScale();
     $('#m-cad').textContent = Math.round(S.cad);
     $('#m-grade').textContent = S.erg != null ? Math.round(S.erg) : (S.grade * 100).toFixed(1);
     $('#m-grade').classList.toggle('down', S.erg != null && S.ergWant != null && S.erg < S.ergWant - 1);
@@ -1627,7 +1967,7 @@
      旅・女王の試練の間、RESUME_SEC 秒ごとに、記録と旅の進みを localStorage に書く。読み直して開いたら「続きから走る（旅の途中だけ）／ここまでを保存する／捨てる」。
      まとめを出したら・選ぶ画面に戻ったら消す。続きからは、同じ位置・同じ旅の進み・残り時間から（戦闘の途中なら、その戦闘をはじめから。ゴーストは出さない）。
      読み直すまでの時間は、一時停止と同じく記録のすき間（FIT は 1 つ）。 */
-  const RES = RQ.resume, RESUME_SEC = 5, LS = STORE;
+  const RES = RQ.resume.forMap(saveMap), RESUME_SEC = 5, LS = STORE;
   // resumeAsk：聞いている控え（選ぶまで、と「ここまでを保存する」のまとめを出し終えるまで残す）。resumeSaving：保存を選んだ（まとめの途中）
   let resW = {}, resT = RESUME_SEC, resumeAsk = null, resumeSaving = false, resumeBox = null;
   // 新しく走り始めてよいか。聞いている途中なら、窓が消えていれば出し直して、始めない
@@ -1639,10 +1979,10 @@
   function snapshot() {
     if (!LS || !rec || !(run || trialOn) || !outing) return;
     if (resumeAsk) return;   // 前の控えを聞いている途中・保存している途中は書かない（前の走りを上書きして消さない）
-    const ex = world && world.extras();
-    RES.save(LS, { kind: trialOn || (run && run.trial) ? 'trial' : 'quest', at: Date.now(), rec, run,
-      pos: ex ? { road: ex.road, s: ex.s, dir: ex.dir } : null, ghost: questGhost, planned: !!(run && !run.cont && questGhost),
-      outing, freeSeg, tod: RQ.tod.sec, talkLog, heroId: run ? run.heroId : trialHero, trialHero, trialInfo, trialStart }, resW);
+    const ex = !city && world && world.extras();
+    if (!RES.save(LS, { kind: trialOn || (run && run.trial) ? 'trial' : 'quest', at: Date.now(), rec, run,
+      pos: city ? world?.checkpoint() : ex ? { road: ex.road, s: ex.s, dir: ex.dir } : null, ghost: questGhost, planned: !!(run && (city || !run.cont) && questGhost),
+      outing, freeSeg, tod: RQ.tod.sec, talkLog, heroId: run ? run.heroId : trialHero, trialHero, trialInfo, trialStart }, resW)) saveFailed = true;
   }
   function clearResume() { resumeDone(); if (LS) RES.clear(LS); }
   function resumeDone() { resumeAsk = null; resumeSaving = false; resW = {}; unveil(); }   // 聞き終えた（控えそのものは消さない）
@@ -1651,7 +1991,7 @@
     if (!r0 || !r0.samples) return;
     RES.saveThenClear(LS, r0.t0, async () => {
       if (r0.samples.length < 60) return null;
-      const fit = { samples: r0.samples, ftp: U.ftp(), name: 'Ride on Quest', description: '' };
+      const fit = { samples: r0.samples, ftp: U.ftp(), name: 'Vélo 514', description: '' };
       if (RQ.platform.saveBundle) return (await RQ.platform.saveBundle({ fit, photos: [], startMs: r0.t0 })).name;
       if (RQ.platform.saveFit) return RQ.platform.saveFit({ ...fit, startMs: r0.t0 });
       throw new Error('no saveFit');
@@ -1666,6 +2006,7 @@
     const hero = D.HEROES[snap.heroId] || D.HEROES[D.HERO_ORDER[0]], go = RES.canContinue(snap);
     const ago = t('resume.ago', { n: Math.max(0, Math.round((Date.now() - snap.at) / 60000)) });
     const note = t(snap.kind === 'trial' ? 'resume.trial' : 'resume.quest', { hero: hero.n, m: Math.round(snap.rec.samples.length / 60), km: RQ.units.dist((snap.rec.dist || 0) / 1000, 2), ago })
+      + (go && snap.positionReset ? ' ' + t('resume.mapChanged') : '')
       + (go && snap.run.seg.type === 'battle' ? ' ' + t('resume.goNote') : '');
     const buttons = [...(go ? [[t('resume.go'), () => resumeGo(snap)]] : []), [t('resume.save'), () => resumeSave(snap)], [t('resume.drop'), clearResume]];
     resumeBox = U.pickWin(screen, { title: t('resume.title'), note, buttons, cls: 'resume-ask' });
@@ -1680,6 +2021,7 @@
     if (snap.talkLog && typeof snap.talkLog === 'object') Object.assign(talkLog, snap.talkLog);
     trialHero = snap.trialHero || null; trialInfo = snap.trialInfo || null; trialStart = snap.trialStart || null;
     run = snap.run ? RES.unpackRun(snap.run, { talkLog, areaNow: areaNow(snap.pos) }) : null;
+    if (city && run) run.cyclist = RQ.cyclists.resolve(run.cyclist, run.heroId).id;
   }
   // ここまでを保存する：一時停止の「終わる」と同じ道（まとめ・FIT・写真は無し・キャラの進み）
   function resumeSave(snap) {
@@ -1699,8 +2041,8 @@
       const start = snap.pos || RQ.roadnet.courseStart(net, course, side);
       photo = newPhoto('quest', `${course.name}-${D.HEROES[run.heroId].n}`);
       screen.innerHTML = '';
-      world = RQ.world.create(screen, { net, start, plan: snap.planned ? RQ.roadnet.coursePlan(net, course, side) : null, heroId: run.heroId, dots: dotsNow(), ghosts: [],
-        encounters: RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
+      world = RQ.world.create(screen, { net, start, plan: snap.planned ? RQ.roadnet.coursePlan(net, course, side) : null, heroId: run.heroId, cyclist: run.cyclist, dots: dotsNow(), ghosts: [],
+        encounters: city ? null : RQ.encounters.create({ net, ghosts: [], seed: (Date.now() % 2147483647) | 0 }) });
       nextSegment();
     } catch (e) { console.error('控えから続きを走れなかった', e); resumeDone(); leaveRun(); rec = null; showSelect(); rescueFit(snap.rec); }   // FIT だけは書き出す（A1）
   }
@@ -1712,5 +2054,15 @@
   Object.defineProperty(window.__rq, 'run', { get: () => run });
   Object.defineProperty(window.__rq, 'ghostList', { get: () => (world && world.ghostList) || (view && view.ghostList) || null });   // テスト用：ゴーストの配列（足すと出る）
   Object.defineProperty(window.__rq, 'ghosts', { get: () => (world && world.ghostsNow && world.ghostsNow()) || (view && view.ghostsNow && view.ghostsNow()) || [] });   // テスト用：いまのゴーストの出方
-  { const snap = LS ? RES.load(LS) : null; if (RES.worthAsking(snap)) resumeAsk = snap; else if (LS) RES.clear(LS); showSelect(); }   // 前の走りが途中なら、showSelect の終わりで聞く（短すぎる・古い控えは showSelect が消す）
+  // Only discard a successfully decoded short ride. Leave unreadable data intact.
+  const pending = LS && RES.load(LS);
+  if (city ? pending?.run?.encounter && !pending.positionReset &&
+      ((!city.tour && pending.run.encounter.id === city.encounter.id) ||
+       city.roster.some(m => m.id === pending.run.encounter.id && m.id === pending.run.encounter.foe)) &&
+      courseOf(pending.ghost?.course) && pending.outing?.parts?.[0]?.kind === 'ride' &&
+      !loadJSON(RECORD_KEY, []).some(r => r.questStart === pending.rec.t0)
+    : RES.worthAsking(pending)) resumeAsk = pending;
+  else if (pending) RES.clear(LS);
+  showSelect();
+}
 })();

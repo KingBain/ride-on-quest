@@ -32,7 +32,7 @@
 
   // 自分の走りの記録（走り始めてからの1秒ごとの samples。GH.fromSamples と同じ形）を、レースの記録にする
   function raceGhost(net, samples, time, laps, meta = {}) {
-    const g = GH.fromSamples(net, samples.slice(0, Math.floor(time) + 1), { ...meta, kind: 'self', course: RACE.courseId, side: RACE.side });   // ゴールのあとの数えは捨てる
+    const g = GH.fromSamples(net, samples.slice(0, Math.floor(time) + 1), { ...meta, kind: 'self', course: meta.course || RACE.courseId, side: RACE.side });   // ゴールのあとの数えは捨てる
     g.race = { laps, time }; return finishGhost(net, g, time);
   }
 
@@ -46,7 +46,7 @@
       for (let k = 0; k < 4; k++) v = Math.min(RD.MAX_SPEED, PH.physStep(v, power, g, meta.mass || MASS, 0.25));
       const ev = RD.step(ride, 1, v), fin = ev.find(e => e.type === 'finish' && e.goal);
       if (fin) {
-        const g2 = GH.fromSamples(net, samples, { ...meta, kind: 'traveller', course: RACE.courseId, side: RACE.side });
+        const g2 = GH.fromSamples(net, samples, { ...meta, kind: 'traveller', course: course.id, side: RACE.side });
         g2.race = { laps, time: fin.time };
         return { ghost: finishGhost(net, g2, fin.time), time: fin.time };
       }

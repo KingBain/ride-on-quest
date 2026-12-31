@@ -8,7 +8,7 @@
 (function (root) {
   const RD = root.RQ.ride, TR = root.RQ.trainer, S = TR.state, U = root.RQ.ui;
 
-  function create(screen, { net, start, heroId, dots = 0, force = null, quiet = false, ghosts = [], encounters = null, pace = null, plan = null }) {
+  function create(screen, { net, start, heroId, dots = 0, force = null, quiet = false, ghosts = [], encounters = null, pace = null, plan = null, current = null, cyclist = null }) {
     let ghostsNow = ghosts;   // 一緒に走るゴースト（コースを替えたら外す：前のコースの記録なので）
     screen.innerHTML = `
       <div class="world3d"></div>
@@ -17,10 +17,18 @@
       <div class="win pacer-talk" hidden><img class="pt-face" alt=""><div><div class="pt-who"></div><div class="pt-text"></div></div></div>
       <div class="layer"></div>`;
     const q = s => screen.querySelector(s);
-    const ride = RD.createRide({ net, start, minutes: 24 * 60, force, quiet, plan });   // 旅の終わりは旅の側で決める。道は走り続けられる
+    const ride = current ? current.ride : RD.createRide({ net, start, minutes: 24 * 60, force, quiet, plan });   // 旅の終わりは旅の側で決める。道は走り続けられる
+    if (current) {
+      current.host.className = 'world3d';
+      q('.world3d').replaceWith(current.host);
+      ride.total = Infinity;
+    } else if (root.RQ.montreal && Number.isFinite(start.clock) && Number.isFinite(start.ridden)) {
+      ride.clock = start.clock;
+      ride.ridden = start.ridden;
+    }
     root.__rq.worldRide = ride;   // テスト用
     let v3 = null;
-    try { v3 = root.RQ.view3d.create(q('.world3d'), { net, heroId, dots }); }
+    try { v3 = current?.v3 || root.RQ.view3d.create(q('.world3d'), { net, heroId, cyclist, dots }); }
     catch (e) { console.warn('3D を作れなかった', e); }
     root.__rq.worldV3 = v3;   // テスト用
     RD.setTunnels(ride, net);   // トンネルの中では矢印を出さない（view3d が net.placed を置いたあと）
@@ -29,13 +37,11 @@
     let ptStop = null, ptT = 0;
     function pacerSay(e) {
       const box = q('.pacer-talk'); box.hidden = false;
-      // 顔は 3D と同じ色違い（名前と職業で 1〜3。game/herocolors.js の pick。2026-11-10 ユーザー判断 86A）
-      const hc = root.RQ.heroColors, variant = hc ? hc.pick({ name: e.name, hero: e.hero }) : 0;
-      U.setSprite(q('.pt-face'), e.hero, 'front', 0, 0.9, variant); q('.pt-who').textContent = e.name;
+      U.setSprite(q('.pt-face'), e.hero, 'front', 0, 0.9); q('.pt-who').textContent = e.name;
       if (ptStop) ptStop(); ptStop = U.typeText(q('.pt-text'), root.RQ.i18n.t('talk.quote', { text: e.line })); ptT = 7;
     }
     const turn = U.turnArrows(screen);
-    let v = 0, placeT = 0, mapT = 0, inBattle = false, clock = 0, gframe = [];
+    let v = current?.speed ?? 0, placeT = 0, mapT = 0, inBattle = false, clock = 0, gframe = [];
     // 旅はいつも ERG。坂は本当の勾配のまま、そのパワーで進む（2026-10-20 ユーザー判断：無限にあるギアが自動で変わり、
     // そのパワーと回転数で坂を登っていることにする。回転数は速さに関係しない）
     const gradeNow = () => RD.info(ride).grade;
@@ -70,14 +76,14 @@
       turn.update(ride.approached && !RD.inTunnel(ride) ? RD.choice(ride) : null);
       if (ptT > 0 && (ptT -= dt) <= 0) q('.pacer-talk').hidden = true;
       if (placeT > 0 && (placeT -= dt) <= 0) q('.world-place').classList.remove('on');
-      if ((mapT -= dt) <= 0) { mapT = 0.25; drawMini(); }
+      if ((mapT -= dt) <= 0) { mapT = root.RQ.montreal ? 1 / 15 : 0.25; drawMini(ride); }
     }
 
     return {
       layer: q('.layer'),
       tick,
       grade: gradeNow,   // 勾配で送るときに使う
-      toggleTurn: () => RD.toggle(ride),
+      toggleTurn: key => RD.toggle(ride, key),
       // 今来た道を引き返す（2026-10-23 ユーザー要望）。canReverse：引き返せる走りか（試練・レースは不可）。reverseWait：押せるまでの秒数。道端の NPC は片づけ、カメラはなめらかに回る
       canReverse: () => RD.canReverse(ride), reverseWait: () => RD.reverseWait(ride),
       reverse: () => { if (!RD.reverse(ride)) return false; v = RD.speedAfterReverse(v); side.clear(); if (v3 && v3.uturn) v3.uturn(); return true; },
@@ -99,6 +105,7 @@
       },
       halt() { v = 0; },   // 自動の一時停止：止まったら速さ 0   // 走行データの表示
       // 1秒ごとの記録に足すもの（位置・標高・速さ、ラップの区切り）
+      checkpoint: () => ({ road: ride.road, s: ride.s, dir: ride.dir, clock: ride.clock, ridden: ride.ridden }),
       extras(kind) { const i = RD.info(ride); return { lat: i.lat, lon: i.lon, alt: Math.round(i.ele * 10) / 10, v, lapKey: kind || 'field', road: i.road, s: Math.round(i.s), dir: i.dir }; },
       dispose() { turn.dispose(); if (v3) v3.dispose(); v3 = null; },
     };

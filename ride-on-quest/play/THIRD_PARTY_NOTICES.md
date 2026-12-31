@@ -90,3 +90,56 @@ BGM の録音の曲（`assets/audio/*.webm`。元の mp3 を Opus に変えた�
 ## 絵（生成 AI）
 
 絵（`assets/` のタイトルの島の地図・タイトルロゴ・会心の紋章、主人公・敵・NPC・装備・ランドマークのドット絵）は、生成 AI（Grok・Gemini）で作成した。トリスケリオン由来の絵で今も残るのは、タイトルロゴ（`assets/ui/logo.webp`）と会心の紋章（`assets/icon/ui_emblem.webp`）の2つだけで、どちらもいずれ差し替える（ほかの背景・アイコン・演出は 2026-10-23 に消した。`docs/trisk-audit.md`）。これも同じく生成 AI で作ったもの。Gemini はユーザーの有料プラン（Google AI Pro）で作り、商用でも使える。Grok（xAI）は、Grok で作ったことを表示すれば商用でも使える。どちらも設定の画面に表示している（2026-10-21 ユーザー確認。`docs/design.md` §7）。道の網（`assets/map/roads.json`）は、Gemini で作った架空の地図の道のつながり方を写したもの。地名（`trails.json`）はユーザーの地図から写した。
+
+## Montréal terrain preview
+
+Gouvernement du Québec, Ministère des Ressources naturelles et des Forêts, retrieved 19 December 2026 under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+- [Lidar – Modèles numériques (terrain, canopée, pente, courbe de niveau)](https://www.donneesquebec.ca/recherche/dataset/produits-derives-de-base-du-lidar), MNT 31H05NE and 31H12SE. Combined and clipped the bare-earth sheets, averaged elevations by surface class, resampled to 25 m and 100 m and encoded centimetres. Sampled the 1 m mosaic along roads, estimated crossing heights from approaches and smoothed ride profiles.
+- [Géobase du réseau hydrographique du Québec (GRHQ)](https://www.donneesquebec.ca/recherche/dataset/grhq), regional archive 00, unit 00AB, RH_S. Reprojected and clipped surface polygons, rasterized the water mask and sampled it at 3 m for display.
+
+The preview applies relief shading, contours, illustrative vegetation colours and 2.5× vertical exaggeration.
+
+### Montréal pilot roads
+
+Gouvernement du Québec, Ministère des Ressources naturelles et des Forêts. [Adresses Québec – AQréseau+](https://www.donneesquebec.ca/recherche/dataset/adresses-quebec), layers 85 and 97 (AQ20260701) and 16 (AQ20260501), retrieved 20 December 2026 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected and reprojected road and Route verte segments, shared common links, ordered game routes and styled the overlay. These game directions do not establish cycling access, legal travel direction or seasonal availability.
+
+Avertissement : Le diffuseur ne peut garantir l’exactitude, la précision ou l’intégralité des données ni ne peut être tenu responsable des conclusions qui découlent de leur utilisation. Ces données n’ont aucune valeur légale.
+
+
+## Original Montréal façade study (#34)
+
+The procedural façade geometry and `montreal/facades/atlas.svg` are original
+work authored for Ride on Quest in 2026. They contain no imported photography,
+municipal building textures, architectural models or logos. The standalone
+preview uses the bundled Three.js r149 under its existing
+[MIT licence](renderer/vendor/three.LICENSE). These illustrative buildings do
+not reconstruct real properties or represent surveyed building dimensions.
+
+
+## Montréal pilot street population (#35)
+
+The ordinary buildings are original procedural façades from the #34 kit. Stable
+seeds, setbacks and open landmark/turn areas are authored game placement, not
+surveyed streetscape or property boundaries. Existing AQréseau+ roads, MRNF
+terrain and GRHQ water inputs retain their credits and notices above.
+
+`montreal/buildings/footprint.glb` adapts Gouvernement du Québec, MRNF,
+[Référentiel québécois sur les bâtiments](https://www.donneesquebec.ca/recherche/dataset/referentiel_bati),
+feature 8575986, producer Ville de Montréal, edition BATI20260601, retrieved
+20 December 2026 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The footprint was selected, projected to EPSG:2950, simplified at 0.25 m,
+extruded with a deterministic estimated height and flat roof, and its base
+aligned to the packaged terrain triangles. A limestone colour is applied by
+the renderer. Heights and rooflines are estimates, not surveyed measurements.
+The adjoining `footprint.json` carries provenance, source rings and checksums.
+
+### Old Montréal landmarks (#37)
+
+Original Ride on Quest geometry and animation. Exterior references consulted on 20 December 2026 include [Notre-Dame Basilica](https://en.wikipedia.org/wiki/Notre-Dame_Basilica_(Montreal)), [Marché Bonsecours](https://www.marchebonsecours.qc.ca/en/), [Bonsecours Market](https://en.wikipedia.org/wiki/Bonsecours_Market), [Clock Tower](https://en.wikipedia.org/wiki/Montreal_Clock_Tower) and [La Grande Roue](https://lagranderouedemontreal.com/about-us/). Dimensions and placements are adapted for gameplay. No reference imagery or third-party models are bundled.
+
+### Old Port land cover (#93)
+
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+
+Zanaga et al. (2022), [ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/zenodo.7254221), tile N45W075, retrieved 20 December 2026 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Clipped, reprojected and resampled to the Montréal grid. Selected grass, built and tree classes and combined them with Québec GRHQ and AQréseau+ derivatives credited above and authored quay, pier and paving edits. The [derived grid](montreal/old-port.lc) is available under the same licence.

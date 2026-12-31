@@ -668,9 +668,9 @@ button:hover::before, button:focus-visible::before { content: '▶'; position: a
 .course-card .how { flex: 0 1 auto; min-height: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .course-card .name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 日本語以外：名前が長いので2行まで折り返す（字は小さくしない。2026-10-23 窓口） */
-html:not([lang="ja"]) .course-card .name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
-html:not([lang="ja"]) .course-card .stat { flex: none; }   /* 名前が2行のときも、数字の行を途中で切らない。説明は1行で「…」（高低図から縮める） */
-html:not([lang="ja"]) .course-card .how { flex: none; -webkit-line-clamp: 1; }
+.course-card .name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
+.course-card .stat { flex: none; }   /* 名前が2行のときも、数字の行を途中で切らない。説明は1行で「…」（高低図から縮める） */
+.course-card .how { flex: none; -webkit-line-clamp: 1; }
 #screen .course-card .go-btn { flex: none; align-self: center; font-size: var(--fs-s); padding: .5cqh 1.4cqh; background: #14121c; color: #fff; border: .4cqh solid #fff; }
 #screen .course-card .go-btn:hover, #screen .course-card .go-btn:focus-visible { color: #ffd84a; border-color: #ffd84a; }
 .minutes .sep { margin-left: 1.6cqh; }
@@ -1026,11 +1026,6 @@ html:not([lang="ja"]) .course-card .how { flex: none; -webkit-line-clamp: 1; }
    矢印の点灯・点滅とスペースでの切り替えはそのまま使える */
 body:has(.end-choice) .turn { bottom: 2%; }
 
-/* 言語の窓（最初の起動で1回だけ。2026-10-23 ユーザー判断）。2つの言語を並べ、選んでいる方を光らせる */
-.lang-box { text-align: center; }
-.lang-choices { display: flex; gap: 12px; justify-content: center; }
-.lang-choices button { min-width: 9em; font-size: 22px; padding: 10px 16px; }
-.lang-choices button.on { border-color: #ffd84a; color: #ffd84a; }
 
 /* どの版か（ブラウザ版だけ）：タイトルの右下の隅に小さく */
 #screen .build-tag { position: absolute; right: 1.2cqh; bottom: .8cqh; font-size: var(--fs-s); color: #ffffff99; pointer-events: none; }
@@ -1060,13 +1055,15 @@ body:has(.end-choice) .turn { bottom: 2%; }
 .start-ask .box { text-align: center; }
 .start-ask .ask-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .start-ask .ask-btns button { flex: 1 1 auto; }
-/* 言語の窓のボタンが 390 幅で枠からはみ出していた（−9〜399px。売る前の見直し）：狭いときは縮める */
-.lang-choices button { min-width: 0; flex: 1 1 0; max-width: 9em; }
 
 /* 最初の読み込みの「読み込み中… / Loading…」（B5。index.html に最初から書き、app.js が消す） */
 .boot-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #f3dc8a; font-size: 20px; letter-spacing: .1em; background: #000; z-index: 5; }
 
 /* 設定の「遊び方・規約」のボタン（2026-11-12） */
+#settings .montreal-climate { display: grid; gap: 7px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+#settings .montreal-climate h2 { margin: 0; font-size: 1em; color: #f3dc8a; }
+#settings .montreal-climate select { margin-left: auto; width: 62%; min-height: 32px; background: #1f1b2b; color: white; border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+#settings .montreal-climate select:disabled { opacity: .55; }
 #settings .page-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* 戦闘の読み方の説明（最初の戦闘で 1 回だけ。2026-11-12 売る前の見直し B4。battle-view.js の tipShow）：上のまん中に小さく（下の「○○RPMで まわせ！」の窓とドラムにかけない） */
@@ -1089,3 +1086,31 @@ body:has(.end-choice) .turn { bottom: 2%; }
 .select .hero-card.soon .name { font-size: min(18px, 1.05em); }
 /* 知らせ（.hud-note。「トレーナーから値が届いていません…」など、2 行になる）は、パソコンの横長では右の列（負荷の行）の左に出す（2026-11-15 NOZA V の画面：知らせが「負荷 0.0%」に重なっていた。右の列は地図のすぐ下なので上へは動かせない）。スマホの縦・横は重ならないので、そのまま */
 @media (min-width: 601px) and (min-height: 501px) { .hud-note { right: 12%; } }
+
+/* City intersections share a single row, with room for a straight exit. */
+#screen .turn.urban {
+  left: 4%; right: 4%; transform: none; justify-content: center; gap: 1cqw;
+}
+#screen .turn.urban .turn-side {
+  display: flex; flex: 0 1 28%; flex-direction: column; align-items: center;
+  min-width: 0; min-height: 44px; gap: 2px; padding: 4px 6px;
+  font: inherit; color: white; opacity: 1; background: #161725ed;
+}
+#screen .turn.urban .turn-side.lit {
+  color: #ffdc75; border-color: currentColor; background: #443117;
+}
+#screen .turn.urban .turn-side b { font: bold clamp(18px, 4cqh, 30px)/1 sans-serif; }
+#screen .turn.urban .turn-side small {
+  font: 600 clamp(12px, 2.3cqh, 18px)/1.2 system-ui, sans-serif;
+  color: inherit; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.turn-distance {
+  position: absolute; bottom: 100%; background: #161725ed; padding: 3px 9px;
+  color: white; font: 600 clamp(12px, 2.3cqh, 18px) system-ui, sans-serif;
+}
+
+.island-network .course-side .course-cards {grid-template-columns:1fr;grid-template-rows:1fr}
+.island-network .course-pages {width:100%;justify-content:flex-start}
+.island-network select.min {background:#132637;color:#fff;border:1px solid #e1bc80;max-width:100%}
+.island-network .course-pages select {width:100%;text-align:left}
+.island-network .course-start select[hidden] {display:none}

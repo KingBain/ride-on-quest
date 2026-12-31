@@ -61,7 +61,7 @@
     const hero = o.hero && str(o.hero.name) ? { name: str(o.hero.name), sex: o.hero.sex === 'f' ? 'f' : 'm', plan: str(o.hero.plan) } : null;
     const lv = o.level && Number.isFinite(+o.level.from) ? { from: num(o.level.from), to: num(o.level.to) } : null;
     return {
-      v: V, lang: o.lang === 'en' ? 'en' : 'ja', kind: KINDS.includes(o.kind) ? o.kind : 'quest',
+      v: V, lang: o.lang === 'en' ? 'en' : 'fr', kind: KINDS.includes(o.kind) ? o.kind : 'quest',
       island: str(o.island), hero, min: num(o.min), diff: str(o.diff), cleared: o.cleared == null ? null : !!o.cleared,
       level: lv, items: strs(o.items, LIMIT.items),
       battles: (o.battles || []).slice(0, LIMIT.battles).map(b => ({ foes: strs(b.foes, LIMIT.foes), boss: !!b.boss, won: !!b.won, skipped: !!b.skipped })),

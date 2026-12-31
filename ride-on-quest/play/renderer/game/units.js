@@ -4,8 +4,8 @@
    RQ.units.set('metric' | 'imperial')。dist(km)・elev(m)・speed(km/h) は単位つきの文字、…V は数字だけ、…U は単位だけ。 */
 (function (root) {
   const KM_MI = 1.609344, M_FT = 0.3048, KG_LB = 0.45359237;
-  const SYSTEMS = ['metric', 'imperial'];
-  const defaultFor = lang => (lang === 'ja' ? 'metric' : 'imperial');
+  const SYSTEMS = ['metric', 'canadian', 'imperial'];
+  const defaultFor = lang => (lang !== 'en' ? 'metric' : 'imperial');
   let sys = 'metric';
   const imp = () => sys === 'imperial';
 
@@ -23,9 +23,10 @@
   const speedV = kmh => (imp() ? kmh / KM_MI : kmh);
   const speedU = () => (imp() ? 'mph' : 'km/h');
   // 体重（中の値は kg）。設定の欄に出す値と、欄の値から kg に戻す
-  const massV = kg => Math.round(imp() ? kg / KG_LB : kg);
-  const massU = () => (imp() ? 'lb' : 'kg');
-  const massKg = v => (imp() ? v * KG_LB : v);
+  const pounds = () => imp() || sys === 'canadian';
+  const massV = kg => Math.round(pounds() ? kg / KG_LB : kg);
+  const massU = () => (pounds() ? 'lb' : 'kg');
+  const massKg = v => (pounds() ? v * KG_LB : v);
 
   const api = { SYSTEMS, defaultFor, set, get, dist, distV, distU, elev, elevV, elevU, speedV, speedU, massV, massU, massKg, KM_MI, M_FT, KG_LB };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
