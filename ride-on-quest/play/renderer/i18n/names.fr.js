@@ -2,10 +2,10 @@
   const I = typeof module !== 'undefined' && module.exports ? require('./i18n.js') : root.RQ.i18n;
   I.addNames('fr', {
     "火の島": "l’île de Feu",
-    "火の島の女王": "la reine de l’île",
+    "火の島の女王": "Entraîneur",
     "鬼王": "le roi ogre",
     "鬼王の城": "le château du roi ogre",
-    "女王の試練": "l’épreuve de la reine",
+    "女王の試練": "le Défi du mont Royal",
     "北風泊": "Port-Sud",
     "東風泊": "Havre-Ouest",
     "日方泊": "Anse-Est",
@@ -106,7 +106,7 @@
     "噴気孔": "Fumerolle",
     "溶岩の奇岩": "Aiguille de lave",
     "鬼の砦": "Fort des ogres",
-    "女王の宮殿": "le palais de la reine",
+    "女王の宮殿": "le club cycliste",
     "戦士": "Guerrier",
     "魔法使い": "Sorcière",
     "武闘家": "Moine",

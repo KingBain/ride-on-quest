@@ -27,7 +27,7 @@
     finale: { lines: [
       'You have driven back the Ogre King. The isle\'s folk breathe easier now.',
       'Come, let us ride home slowly. Your legs need only turn lightly now.',
-      'The Queen awaits with the record of today\'s training.',
+      'Your coach has the results of today\'s training.',
       'Thank you. A little more pedaling, then I\'ll go and report.',
     ] },
     homeward: { lines: [

@@ -48,7 +48,7 @@
     return hunts;
   };
 
-  RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page, badges, race}) {
+  RQ.montrealMenu = function ({host, settings, save, start, back, minutes, page, badges, race, trial, history}) {
     const fr = RQ.i18n.lang === 'fr';
     const {tour, net} = RQ.montreal;
     const {courses} = RQ.mapData;
@@ -67,17 +67,18 @@
       actions.append(button(fr ? `▶  Île de Montréal · ${courses.length} parcours` : `▶  Island network · ${courses.length} routes`, () => riders(), 'gold'),
         button(RQ.i18n.t('hunt.book'), badges, 'mt-book'));
       if (race) actions.append(button(RQ.i18n.t('sel.race') + ' · Canal de Lachine', race, 'mt-race'));
+      if (trial) actions.append(button(RQ.i18n.t('sel.trial'), () => riders(true), 'mt-trial'));
       menu.append(logo, element('div', 'mt-city', 'MONTRÉAL'), actions);
     }
 
-    function riders() {
+    function riders(test = false) {
       stage('mt-riders');
       const grid = element('div', 'mt-grid');
       Object.entries(RQ.cyclists.names).forEach(([id, name], i) => {
         const card = button('', () => {
           RQ.cyclists.select(settings, id);
           save();
-          routes();
+          if (test) trial(); else routes();
         }, 'mt-card');
         const art = element('span', 'mt-art sprite-' + i);
         card.setAttribute('aria-label', name);
@@ -87,6 +88,10 @@
       });
       const nav = element('div', 'mt-nav');
       nav.append(button(fr ? '‹ Accueil' : '‹ Title', title));
+      if (test) {
+        menu.append(element('strong', '', RQ.i18n.t('trial.preview')));
+        if (history.length) menu.append(element('small', '', history.slice(0, 3).map(h => h.date + ' · ' + h.ftp + ' W').join('  /  ')));
+      }
       menu.append(element('h2', '', (fr ? 'Choisissez votre cycliste' : 'Choose your rider')), grid, nav);
     }
 
