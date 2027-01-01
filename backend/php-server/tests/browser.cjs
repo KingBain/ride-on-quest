@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
     await page.waitForSelector('.mt-race');
     await page.click('#b-settings');
     await page.fill('#share-url',process.env.RQ_TEST_URL);
+    await page.click('summary[data-i18n="set.legacy"]');
     await page.fill('#ride-key',process.env.RQ_TEST_KEY);
     const health = page.waitForResponse(r=>r.url().endsWith('/health') && r.request().method()==='GET');
     await page.click('#ride-connect');

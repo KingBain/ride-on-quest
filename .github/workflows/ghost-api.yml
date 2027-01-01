@@ -77,3 +77,17 @@ jobs:
         run: |
           NODE_EXTRA_CA_CERTS=/tmp/test.crt node --test backend/php-server/tests/integration.test.mjs backend/local-server/server.test.mjs
           node backend/php-server/tests/browser.cjs
+      - name: Check PKCE redirect, exclusive session access and revocation
+        run: |
+          php <<'PHP'
+          <?php
+          $file='/tmp/velo-private/config.php';
+          $config=require $file;
+          $db=require '/tmp/velo-private/db.php';
+          $db->exec(file_get_contents('/tmp/velo-private/sessions.sql'));
+          $db->prepare('INSERT INTO rq_sessions VALUES (?,?,UNIX_TIMESTAMP()+60)')->execute([hash('sha256',str_repeat('a',64)),hash('sha256','test')]);
+          $config['oidc']=['client_id'=>'test','client_secret'=>'fake','redirect_uri'=>getenv('RQ_TEST_URL').'/callback'];
+          file_put_contents($file,'<?php return '.var_export($config,true).';');
+          PHP
+          sudo service php8.3-fpm restart
+          NODE_EXTRA_CA_CERTS=/tmp/test.crt node backend/php-server/tests/oidc.mjs

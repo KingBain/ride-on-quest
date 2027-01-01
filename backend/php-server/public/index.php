@@ -5,7 +5,7 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: same-origin');
+header('Referrer-Policy: no-referrer');
 header('Cross-Origin-Resource-Policy: same-origin');
 header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
 
@@ -48,19 +48,24 @@ if ($origin !== '') {
     }
     header('Access-Control-Allow-Origin: ' . $origin);
     header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, X-Ride-Key, X-Delete-Key');
+    header('Access-Control-Allow-Headers: Content-Type, X-Ghost-Session, X-Ride-Key, X-Delete-Key');
     header('Access-Control-Max-Age: 600');
 } elseif (!$read) {
     reject(403, 'Origin required');
 }
 $uri = explode('?', $_SERVER['REQUEST_URI'], 2)[0];
 $path = explode('/index.php/', $uri, 2)[1] ?? '';
-if (!preg_match('~^(health|ghosts|races|ghosts/[a-f0-9]{24})$~D', $path)) reject(404, 'Unknown endpoint');
+if (!preg_match('~^(login|callback|logout|health|ghosts|races|ghosts/[a-f0-9]{24})$~D', $path)) reject(404, 'Unknown endpoint');
 if ($method === 'OPTIONS') respond(204);
 
-// Same-origin GET may omit Origin. Authenticate all data requests independently of CORS.
-$hash = $config['key_hash'] ?? '';
-if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)) reject(503, 'Set a ride key');
-$key = $_SERVER['HTTP_X_RIDE_KEY'] ?? '';
-if ($key === '' || !hash_equals($hash, hash('sha256', $key))) reject(401, 'Invalid ride key');
+if (array_key_exists('oidc', $config)) {
+    require $private . '/oidc.php';
+    authenticateGhost($config, $path, $method);
+} else {
+    // Same-origin GET may omit Origin. Authenticate all data requests independently of CORS.
+    $hash = $config['key_hash'] ?? '';
+    if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)) reject(503, 'Set a ride key');
+    $key = $_SERVER['HTTP_X_RIDE_KEY'] ?? '';
+    if ($key === '' || !hash_equals($hash, hash('sha256', $key))) reject(401, 'Invalid ride key');
+}
 require $private . '/api.php';

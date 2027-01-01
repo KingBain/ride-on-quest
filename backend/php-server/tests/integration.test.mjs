@@ -25,7 +25,7 @@ test('remote sharing requires explicit selection and connection', async () => {
   }
   const old = {shareUrl:url,shareAuto:true};
   cfg.migrate(old);
-  assert.equal(old.shareUrl,'');
+  assert.equal(old.shareUrl,cfg.DEFAULT_URL);
   assert.equal(old.shareAuto,false);
   assert.equal(await client().upload(url,run),null);
 });
@@ -76,4 +76,39 @@ test('two clients against a disposable HTTPS API', {skip:!base}, async t => {
   assert.deepEqual(await b.fetchRaces(base,{...q,laps:2}),[]);
   assert.deepEqual(await a.revokeAll(base),{deleted:3,failed:0});
   assert.deepEqual(await b.fetchRaces(base,q),[]);
+});
+
+test('Bainer popup is bound to API origin and window, with tab-only logout', async t => {
+  const api = 'https://ghosts.example/index.php', token = 'a'.repeat(64);
+  const popup = { close() {} }, requests = [];
+  let receive;
+  for (const [name,value] of Object.entries({
+    location:{origin:'https://game.example'},
+    open(url) {
+      assert.equal(url,api+'/login?game=https%3A%2F%2Fgame.example');
+      return popup;
+    },
+    addEventListener(type,fn) {receive=fn;},
+    removeEventListener() {receive=null;},
+    fetch:async (url, options) => {
+      requests.push(url);
+      assert.deepEqual(options.headers,{'x-ghost-session':token});
+      assert.equal(options.redirect,'error');
+      return {ok:true,json:async()=>({ok:true,races:true})};
+    }
+  })) {
+    const old=globalThis[name];
+    globalThis[name]=value;
+    t.after(()=>{if(old===undefined) delete globalThis[name]; else globalThis[name]=old;});
+  }
+  const pending=share.signIn(api);
+  const event={origin:new URL(api).origin,source:popup,data:{type:'velo-login',token}};
+  receive({...event,origin:'https://other.example'});
+  receive({...event,source:{}});
+  assert.equal(requests.length,0);
+  receive(event);
+  assert.equal(await pending,true);
+  assert.equal(await share.disconnect(),true);
+  assert.equal(await client().upload(api,run),null);
+  assert.deepEqual(requests,[api+'/health',api+'/logout']);
 });
