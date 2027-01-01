@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://auth.bainer.ca; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Vélo 514 · OIDC</title>
+<style>
+body{background:#101c29;color:#eff6fb;font:16px/1.45 system-ui;margin:0}
+main{max-width:620px;margin:auto;padding:5vh 5vw}header{color:#69e3ce;letter-spacing:.12em;font-weight:800}
+button,input{font:inherit;padding:.55em;border-radius:6px;border:1px solid #608292;background:#192f43;color:inherit}
+input{width:100%;box-sizing:border-box;font:14px monospace;margin:6px 0 14px}
+#lang{float:right;padding:.2em .6em}button{cursor:pointer}#start{background:#ffd273;color:#142232;font-weight:bold}
+p,label{color:#c0d3df}dl{display:grid;grid-template-columns:1fr 1fr;background:#192f43;border-radius:8px}
+dt,dd{margin:0;padding:6px 12px;border-bottom:1px solid #334b60}dd{color:#83ebd8}
+</style>
+<script defer src="auth-check.js"></script>
+<main>
+<button id="lang" type="button">EN</button><header>VÉLO 514 / OIDC</header>
+<h1 id="heading">Diagnostic PKCE</h1>
+<p id="intro"></p>
+<section id="setup" hidden>
+<label for="client">Client ID</label><input id="client" autocomplete="off" spellcheck="false">
+<button id="start" type="button"></button>
+</section>
+<h3 id="status" role="status"></h3>
+<dl id="results"></dl>
+<p id="note"></p>
+<noscript>JavaScript requis / JavaScript required</noscript>
+</main>
+</html>
