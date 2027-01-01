@@ -49,19 +49,21 @@
     <label><span data-i18n="set.lang">Langue</span> <select id="lang"><option value="fr">Français</option><option value="en">English</option></select></label>
     <label><span data-i18n="set.units">Unités</span> <select id="units"><option data-i18n="set.units.canadian" value="canadian">Canadiennes (km · m · lb)</option><option data-i18n="set.units.metric" value="metric">Métriques (km · m · kg)</option><option data-i18n="set.units.imperial" value="imperial">Impériales (mi · pi · lb)</option></select></label>
     <label><span data-i18n="set.mass">Votre poids (celui du vélo est ajouté automatiquement)</span> <input id="mass" type="number" min="25" max="330" step="1" value="75"> <span id="mass-u">kg</span></label>
-    <label><span data-i18n="set.name">Nom affiché au-dessus de votre fantôme</span> <input id="player-name" type="text" maxlength="8" placeholder="Voyageur" data-i18n-ph="set.namePh" size="10"></label>
+    <label><span data-i18n="set.name">Nom de cycliste affiché</span> <input id="player-name" type="text" maxlength="8" placeholder="Voyageur" data-i18n-ph="set.namePh" size="10"></label>
     <p id="player-name-note" class="hint warn" hidden></p>
     <button type="button" id="sync-disconnect" hidden>FitnessSyncer</button>
-    <h2 data-i18n="set.share">Partage de fantômes</h2>
-    <label><span data-i18n="set.shareUrl">URL de l’API fantômes (HTTPS ou développement local)</span> <input id="share-url" type="text" placeholder="Laisser vide pour désactiver le partage" data-i18n-ph="set.shareUrlPh" size="34" spellcheck="false"></label>
-    <button type="button" id="ride-login" data-i18n="set.login">Se connecter avec Bainer Auth</button>
-    <button type="button" id="ride-logout" data-i18n="set.logout" hidden>Déconnecter les fantômes</button>
+    <h2 data-i18n="set.share">Partage de sorties</h2>
+    <button type="button" id="ride-login" data-i18n="set.login">Se connecter à Vélo 514</button>
+    <button type="button" id="ride-logout" data-i18n="set.logout" hidden>Se déconnecter</button>
+    <details id="ride-server"><summary data-i18n="set.serverOptions">Réglages du serveur</summary>
+      <label><span data-i18n="set.shareUrl">URL du serveur de sorties (HTTPS ou développement local)</span> <input id="share-url" type="text" placeholder="Laisser vide pour désactiver le partage" data-i18n-ph="set.shareUrlPh" size="34" spellcheck="false"></label>
+    </details>
     <details><summary data-i18n="set.legacy">Serveur local ou clé de groupe</summary>
     <label><span data-i18n="set.rideKey">Clé de groupe (cet onglet)</span> <input id="ride-key" type="password" autocomplete="off" size="24"></label>
     <button type="button" id="ride-connect" data-i18n="set.connect">Connexion</button></details>
     <output id="ride-status" aria-live="polite"></output>
     <label><input id="share-auto" type="checkbox"> <span data-i18n="set.shareAuto">Envoyer automatiquement après chaque sortie</span></label>
-    <p data-i18n="set.shareHint" class="hint">Les autres personnes sur ce serveur voient votre nom, votre personnage, le parcours et vos positions sur la route. Le partage de fantômes n’envoie jamais la puissance ni la fréquence cardiaque. Ces données servent uniquement au récit Strava et au bilan mensuel. Le serveur ne les conserve pas pour le récit ni pour l’option A du bilan. Avec l’option B, il conserve un résumé de chaque sortie. Si l’URL est vide, rien n’est envoyé.</p>
+    <p data-i18n="set.shareHint" class="hint">Les autres personnes sur ce serveur voient votre nom, votre personnage, le parcours et vos positions sur la route. Le partage de sorties n’envoie jamais la puissance ni la fréquence cardiaque. Ces données servent uniquement au récit Strava et au bilan mensuel. Le serveur ne les conserve pas pour le récit ni pour l’option A du bilan. Avec l’option B, il conserve un résumé de chaque sortie. Si l’URL est vide, rien n’est envoyé.</p>
     <button data-i18n="set.shareRevoke" id="share-revoke">Retirer tous mes envois</button> <span id="share-note" class="hint"></span>
     <p id="self-ghosts" class="hint"></p>
     <h2 data-i18n="set.report">Bilan mensuel (essai)</h2>
@@ -111,7 +113,7 @@
     <p class="hint" id="grade-note"></p>
     <p class="hint"><span data-i18n="set.hrShow">Fréquence cardiaque (affichage seulement) : </span><b id="m-hr">--</b> bpm</p>
     <h2 data-i18n="set.backup">Exporter ou importer une sauvegarde</h2>
-    <p data-i18n="set.backupHint" class="hint">Un seul fichier regroupe réglages, niveaux, FTP, suivi hebdomadaire, historique, progression, fantômes et clé de partage. Exportez-le avant d’effacer vos données ou de passer de l’application au navigateur.</p>
+    <p data-i18n="set.backupHint" class="hint">Un seul fichier regroupe réglages, niveaux, FTP, suivi hebdomadaire, historique, progression, sorties enregistrées et clé de partage. Exportez-le avant d’effacer vos données ou de passer de l’application au navigateur.</p>
     <button data-i18n="set.backupExport" id="backup-export">Exporter la sauvegarde</button> <button data-i18n="set.backupImport" id="backup-import">Importer une sauvegarde</button> <span id="backup-note" class="hint"></span>
     <input id="backup-file" type="file" accept=".json,application/json" hidden>
     <h2 data-i18n="set.btlog">Journal Bluetooth (diagnostic)</h2>
