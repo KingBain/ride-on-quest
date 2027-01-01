@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: KingBain/velo-ghost-backend
-          ref: 974413a3b2a81af8517514487502975b68d9258c
+          ref: f67397256ce825b24cbe38d67e3950670130a5b9
           path: ghost-service
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -53,10 +53,10 @@ jobs:
           find . -name '*.php' -exec php -l {} \; | tee /tmp/lint
           ! grep -q 'Errors parsing' /tmp/lint
           php -r '$db=new PDO("mysql:host=127.0.0.1;port=3307;dbname=velo","velo","disposable"); $db->exec(file_get_contents("private/schema.sql"));'
-          cp -r private /tmp/velo-private
-          cp -r public /tmp/velo-api
+          bash build.sh
+          unzip -q velo-ghost-backend.zip -d /tmp/velo-api
           cp -r ../ride-on-quest /tmp/velo-game
-          php -r '$c=["dsn"=>"mysql:host=127.0.0.1;port=3307;dbname=velo;charset=utf8mb4","db_user"=>"velo","db_password"=>"disposable","origins"=>[getenv("RQ_TEST_ORIGIN")],"key_hash"=>hash("sha256",getenv("RQ_TEST_KEY"))];echo "<?php return ".var_export($c,true).";";' >/tmp/velo-private/config.php
+          php -r '$c=["dsn"=>"mysql:host=127.0.0.1;port=3307;dbname=velo;charset=utf8mb4","db_user"=>"velo","db_password"=>"disposable","origins"=>[getenv("RQ_TEST_ORIGIN")],"key_hash"=>hash("sha256",getenv("RQ_TEST_KEY"))];echo "<?php return ".var_export($c,true).";";' >/tmp/velo-api/private/config.php
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -keyout /tmp/test.key -out /tmp/test.crt
           sudo tee /etc/nginx/conf.d/velo.conf >/dev/null <<'CONF'
           server {
@@ -71,6 +71,7 @@ jobs:
             ssl_certificate /tmp/test.crt;
             ssl_certificate_key /tmp/test.key;
             root /tmp/velo-api;
+            location ^~ /private/ { deny all; }
             location /index.php/ {
               include fastcgi_params;
               fastcgi_param SCRIPT_FILENAME /tmp/velo-api/index.php;
