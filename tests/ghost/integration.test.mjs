@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import share from '../../../ride-on-quest/play/renderer/platform/sharecore.js';
-import cfg from '../../../ride-on-quest/play/renderer/game/sharecfg.js';
-import ghost from '../../../ride-on-quest/play/renderer/game/ghost.js';
-import race from '../../../ride-on-quest/play/renderer/game/race.js';
-import RN from '../../../ride-on-quest/play/renderer/game/roadnet.js';
-import {createIsland} from '../../../ride-on-quest/play/montreal/island.mjs';
+import share from '../../ride-on-quest/play/renderer/platform/sharecore.js';
+import cfg from '../../ride-on-quest/play/renderer/game/sharecfg.js';
+import ghost from '../../ride-on-quest/play/renderer/game/ghost.js';
+import race from '../../ride-on-quest/play/renderer/game/race.js';
+import RN from '../../ride-on-quest/play/renderer/game/roadnet.js';
+import {createIsland} from '../../ride-on-quest/play/montreal/island.mjs';
 
 const {net,map} = createIsland(RN);
 const course = map.courses.find(c => c.id === 'canal');
@@ -25,7 +25,7 @@ test('remote sharing requires explicit selection and connection', async () => {
   }
   const old = {shareUrl:url,shareAuto:true};
   cfg.migrate(old);
-  assert.equal(old.shareUrl,'');
+  assert.equal(old.shareUrl,cfg.DEFAULT_URL);
   assert.equal(old.shareAuto,false);
   assert.equal(await client().upload(url,run),null);
 });
@@ -76,4 +76,54 @@ test('two clients against a disposable HTTPS API', {skip:!base}, async t => {
   assert.deepEqual(await b.fetchRaces(base,{...q,laps:2}),[]);
   assert.deepEqual(await a.revokeAll(base),{deleted:3,failed:0});
   assert.deepEqual(await b.fetchRaces(base,q),[]);
+});
+
+test('Bainer popup is bound to API origin and window, with tab-only logout', async t => {
+  const api = 'https://ghosts.example/index.php', token = 'a'.repeat(64);
+  const popup = { close() {} }, requests = [];
+  let receive;
+  for (const [name,value] of Object.entries({
+    location:{origin:'https://game.example'},
+    open(url) {
+      assert.equal(url,api+'/login?game=https%3A%2F%2Fgame.example');
+      return popup;
+    },
+    addEventListener(type,fn) {receive=fn;},
+    removeEventListener() {receive=null;},
+    fetch:async (url, options) => {
+      requests.push(url);
+      assert.deepEqual(options.headers,{'x-ghost-session':token});
+      assert.equal(options.redirect,'error');
+      return {ok:true,json:async()=>({ok:true,races:true})};
+    }
+  })) {
+    const old=globalThis[name];
+    globalThis[name]=value;
+    t.after(()=>{if(old===undefined) delete globalThis[name]; else globalThis[name]=old;});
+  }
+  const pending=share.signIn(api);
+  const event={origin:new URL(api).origin,source:popup,data:{type:'velo-login',token}};
+  receive({...event,origin:'https://other.example'});
+  receive({...event,source:{}});
+  assert.equal(requests.length,0);
+  receive(event);
+  assert.equal(await pending,true);
+  assert.equal(await share.disconnect(),true);
+  assert.equal(await client().upload(api,run),null);
+  assert.deepEqual(requests,[api+'/health',api+'/logout']);
+});
+
+test('move the former ghost default once and preserve upload choice, opt-outs and custom servers', () => {
+  const old = 'https://velo514.bainer.ca/index.php';
+  const next = 'https://ghosts.velo514.bainer.ca/index.php';
+  assert.equal(cfg.DEFAULT_URL,next);
+  for (const shareAuto of [false,true]) {
+    const save = {shareUrl:old,ghostApi:old,shareAuto};
+    assert.equal(cfg.migrate(save),true);
+    assert.deepEqual(save,{shareUrl:next,ghostApi:next,shareAuto});
+    assert.equal(cfg.migrate(save),false);
+  }
+  for (const url of ['', 'https://other.example/index.php']) {
+    assert.equal(cfg.migrate({shareUrl:url,ghostApi:url,shareAuto:false,reportMode:'local'}),false);
+  }
 });

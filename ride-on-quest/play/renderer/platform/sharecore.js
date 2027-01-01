@@ -24,18 +24,55 @@
   // store：合言葉の置き場所 { load() → {}, save(o) }（Electron は userData のファイル、ブラウザは localStorage）
   // Keys stay in this tab and only accompany requests to the exact verified API.
   let connection = null;
-  async function connect(raw, key) {
+  function signIn(raw) {
+    const base = baseUrl(raw);
+    if (!base?.startsWith('https:')) return Promise.resolve(false);
+    const origin = new URL(base).origin;
+    const popup = root.open(base + '/login?game=' + encodeURIComponent(root.location.origin),
+      '_blank', 'popup,width=520,height=720');
+    if (!popup) return Promise.resolve(false);
+    return new Promise(resolve => {
+      const deadline = Date.now() + 310000;
+      function finish(token) {
+        clearInterval(timer);
+        root.removeEventListener('message', receive);
+        popup.close();
+        resolve(token ? connect(base, token, true) : false);
+      }
+      function receive(event) {
+        if (event.source !== popup || event.origin !== origin || event.data?.type !== 'velo-login') return;
+        if (typeof event.data.token === 'string' && /^[a-f0-9]{64}$/.test(event.data.token)) finish(event.data.token);
+      }
+      root.addEventListener('message', receive);
+      const timer = setInterval(() => {
+        if (popup.closed || Date.now() > deadline) finish(null);
+      }, 750);
+    });
+  }
+
+  async function disconnect() {
+    const old = connection;
+    connection = null;
+    if (!old?.headers['x-ghost-session']) return true;
+    try {
+      return (await root.fetch(old.base + '/logout', { method: 'POST', headers: old.headers,
+        credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(5000) })).ok;
+    } catch { return false; }
+  }
+
+  async function connect(raw, key, session = false) {
+    const headers = session ? { "x-ghost-session": key } : { "x-ride-key": key };
     connection = null;
     const base = baseUrl(raw);
     if (!base || !key) return false;
     try {
       const res = await root.fetch(base + '/health', {
-        headers: { 'x-ride-key': key }, redirect: 'error', credentials: 'omit',
+        headers, redirect: 'error', credentials: 'omit',
         signal: AbortSignal.timeout(5000)
       });
       const health = res.ok && await res.json();
       if (!health.ok || !health.races) return false;
-      connection = { base, key };
+      connection = { base, headers };
       return true;
     } catch { return false; }
   }
@@ -49,8 +86,15 @@
       if (!endpoint || !/^(health|ghosts|races)([?]|$)|^ghosts\/[a-f0-9]{24}$/.test(endpoint)) {
         throw new Error('Ghost server disconnected or unsupported endpoint');
       }
+      const current = connection;
       return fetch(url, { ...init, credentials: 'omit', redirect: 'error',
-        headers: { ...init.headers, 'x-ride-key': connection.key }, signal: AbortSignal.timeout(ms) });
+        headers: { ...init.headers, ...current.headers }, signal: AbortSignal.timeout(ms) }).then(response => {
+          if (response.status === 401 && current === connection) {
+            connection = null;
+            api.onExpired?.();
+          }
+          return response;
+        });
     };
 
     // 上げる → { id } | null
@@ -157,7 +201,7 @@
     return { upload, fetchGhosts, fetchRaces, revokeAll, writeStory, writeReport, ridesUpload, ridesFetch, ridesDelete, ownIds: rawUrl => { const b = baseUrl(rawUrl); return b ? Object.keys(load()[b] || {}) : []; } };
   }
 
-  const api = { connect, create, baseUrl, SEND_FIELDS, TIMEOUT_MS, STORY_TIMEOUT_MS, REPORT_TIMEOUT_MS };
+  const api = { signIn, disconnect, connect, create, baseUrl, SEND_FIELDS, TIMEOUT_MS, STORY_TIMEOUT_MS, REPORT_TIMEOUT_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.RQ = root.RQ || {}).shareCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

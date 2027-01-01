@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'backend/**'
+      - 'tests/ghost/**'
       - 'ride-on-quest/play/renderer/**'
       - '.github/workflows/ghost-api.yml'
 permissions:
@@ -30,6 +31,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: KingBain/velo-ghost-backend
+          ref: fb965bbb4eb0ccbcbd596376f36c0319bc734231
+          path: ghost-service
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -42,14 +49,14 @@ jobs:
       - name: Serve two independent HTTPS origins
         run: |
           set -eu
-          cd backend/php-server
+          cd ghost-service
           find . -name '*.php' -exec php -l {} \; | tee /tmp/lint
           ! grep -q 'Errors parsing' /tmp/lint
           php -r '$db=new PDO("mysql:host=127.0.0.1;port=3307;dbname=velo","velo","disposable"); $db->exec(file_get_contents("private/schema.sql"));'
-          cp -r private /tmp/velo-private
-          cp -r public /tmp/velo-api
-          cp -r ../../ride-on-quest /tmp/velo-game
-          php -r '$c=["dsn"=>"mysql:host=127.0.0.1;port=3307;dbname=velo;charset=utf8mb4","db_user"=>"velo","db_password"=>"disposable","origins"=>[getenv("RQ_TEST_ORIGIN")],"key_hash"=>hash("sha256",getenv("RQ_TEST_KEY"))];echo "<?php return ".var_export($c,true).";";' >/tmp/velo-private/config.php
+          bash build.sh
+          unzip -q velo-ghost-backend.zip -d /tmp/velo-api
+          cp -r ../ride-on-quest /tmp/velo-game
+          php -r '$c=["dsn"=>"mysql:host=127.0.0.1;port=3307;dbname=velo;charset=utf8mb4","db_user"=>"velo","db_password"=>"disposable","origins"=>[getenv("RQ_TEST_ORIGIN")],"key_hash"=>hash("sha256",getenv("RQ_TEST_KEY"))];echo "<?php return ".var_export($c,true).";";' >/tmp/velo-api/private/config.php
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -keyout /tmp/test.key -out /tmp/test.crt
           sudo tee /etc/nginx/conf.d/velo.conf >/dev/null <<'CONF'
           server {
@@ -64,6 +71,7 @@ jobs:
             ssl_certificate /tmp/test.crt;
             ssl_certificate_key /tmp/test.key;
             root /tmp/velo-api;
+            location ^~ /private/ { deny all; }
             location /index.php/ {
               include fastcgi_params;
               fastcgi_param SCRIPT_FILENAME /tmp/velo-api/index.php;
@@ -75,5 +83,5 @@ jobs:
           sudo service nginx restart
       - name: Check API and Montréal race
         run: |
-          NODE_EXTRA_CA_CERTS=/tmp/test.crt node --test backend/php-server/tests/integration.test.mjs backend/local-server/server.test.mjs
-          node backend/php-server/tests/browser.cjs
+          NODE_EXTRA_CA_CERTS=/tmp/test.crt node --test tests/ghost/integration.test.mjs backend/local-server/server.test.mjs
+          node tests/ghost/browser.cjs

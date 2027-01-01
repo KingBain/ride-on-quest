@@ -131,28 +131,45 @@ function boot() {
     $('#player-name-note').hidden = !bad; if (bad) $('#player-name-note').textContent = t('set.nameBad.' + c.code, { n: RQ.nameCheck.MAX }); return c; };
   const nameNow = () => { const v = $('#player-name').value; if (v.trim() === '') return ''; const c = RQ.nameCheck.check(v); return c.ok ? c.name : (RQ.nameCheck.check(settings.playerName).ok ? settings.playerName : ''); };
   $('#player-name').addEventListener('input', nameNote); nameNote();
-  $('#ride-connect').onclick = async () => {
-    const btn = $('#ride-connect'), field = $('#ride-key'), url = $('#share-url');
-    btn.disabled = url.disabled = true;
-    saveSettings();
-    const pending = RQ.shareCore.connect(settings.shareUrl, field.value.trim() || 'public');
-    field.value = '';
-    $('#ride-status').textContent = await pending ? t('set.connected') : t('set.failed');
-    btn.disabled = url.disabled = false;
-  };
-  $('#share-url').addEventListener('input', () => {
-    RQ.shareCore.connect('', '');
-    $('#ride-status').textContent = '';
-  });
-  $('#share-url').value = settings.shareUrl; $('#share-auto').checked = settings.shareAuto !== false;
-  if (settings.shareUrl) {
-    const bootUrl = settings.shareUrl;
-    RQ.shareCore.connect(bootUrl, 'public').then(ok => {
-      if (settings.shareUrl === bootUrl) {
-        $('#ride-status').textContent = ok ? t('set.connected') : t('set.failed');
-      }
-    });
+  const rideURL = $('#share-url'), rideStatus = $('#ride-status');
+  const login = $('#ride-login'), legacy = $('#ride-connect'), logout = $('#ride-logout');
+  function showGhostMethods() {
+    const base = RQ.shareCore.baseUrl(rideURL.value);
+    login.hidden = !base?.startsWith('https:');
+    legacy.closest('details').hidden = !base || (base === RQ.shareCfg.DEFAULT_URL && !login.hidden);
   }
+  rideURL.addEventListener('input', showGhostMethods);
+  function rideState(message, connected = false) {
+    showGhostMethods();
+    rideStatus.textContent = message;
+    logout.hidden = !connected;
+    login.disabled = legacy.disabled = rideURL.disabled = connected;
+  }
+  async function connectGhosts(useLogin) {
+    saveSettings();
+    const key = $('#ride-key').value.trim();
+    $('#ride-key').value = '';
+    login.disabled = legacy.disabled = rideURL.disabled = true;
+    rideStatus.textContent = t('set.signingIn');
+    try {
+      const ok = await (useLogin ? RQ.shareCore.signIn(settings.shareUrl)
+        : RQ.shareCore.connect(settings.shareUrl, key || 'public'));
+      const success = useLogin ? 'set.ghostSession' : 'set.connected';
+      rideState(t(ok ? success : useLogin ? 'set.loginFailed' : 'set.failed'), ok);
+    } catch { rideState(t('set.loginFailed')); }
+  }
+  login.onclick = () => connectGhosts(true);
+  legacy.onclick = () => connectGhosts(false);
+  logout.onclick = async () => {
+    logout.disabled = true;
+    const ok = await RQ.shareCore.disconnect();
+    rideState(t(ok ? 'set.offline' : 'set.localLogout'));
+    logout.disabled = false;
+  };
+  RQ.shareCore.onExpired = () => rideState(t('set.expired'));
+  rideURL.value = settings.shareUrl;
+  $('#share-auto').checked = settings.shareAuto !== false;
+  rideState(t('set.offline'));
   $('#effect').value = settings.effect; $('#effect-v').textContent = settings.effect + ' %';
   $('#erg-on').checked = settings.ergOn !== false;
   $('#dots').value = settings.dots;
@@ -294,7 +311,18 @@ function boot() {
     const n = RQ.platform.ridesDelete ? await RQ.platform.ridesDelete({ url, owner: reportOwner() }) : null;
     note.textContent = n == null ? t('report.forgetFailed') : t('report.forgot', { n });
   };
+  const syncDisconnect = $('#sync-disconnect');
+  syncDisconnect.onclick = async () => {
+    try {
+      await RQ.fitnessSyncer.disconnect();
+      syncDisconnect.hidden = true;
+    } catch {
+      syncDisconnect.textContent = t('set.syncCheck');
+    }
+  };
   $('#b-settings').onclick = () => {
+    syncDisconnect.hidden = !RQ.fitnessSyncer?.status();
+    syncDisconnect.textContent = t('set.syncDisconnect');
     const portrait = RQ.riderPortrait(city && settings.cyclist);
     $('#profile-rider').replaceChildren(...(portrait ? [portrait, portrait.getAttribute("aria-label")] : []));
     $('#settings').hidden = false;

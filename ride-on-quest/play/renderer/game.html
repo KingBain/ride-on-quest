@@ -51,10 +51,14 @@
     <label><span data-i18n="set.mass">Votre poids (celui du vélo est ajouté automatiquement)</span> <input id="mass" type="number" min="25" max="330" step="1" value="75"> <span id="mass-u">kg</span></label>
     <label><span data-i18n="set.name">Nom affiché au-dessus de votre fantôme</span> <input id="player-name" type="text" maxlength="8" placeholder="Voyageur" data-i18n-ph="set.namePh" size="10"></label>
     <p id="player-name-note" class="hint warn" hidden></p>
+    <button type="button" id="sync-disconnect" hidden>FitnessSyncer</button>
     <h2 data-i18n="set.share">Partage de fantômes</h2>
     <label><span data-i18n="set.shareUrl">URL de l’API fantômes (HTTPS ou développement local)</span> <input id="share-url" type="text" placeholder="Laisser vide pour désactiver le partage" data-i18n-ph="set.shareUrlPh" size="34" spellcheck="false"></label>
+    <button type="button" id="ride-login" data-i18n="set.login">Se connecter avec Bainer Auth</button>
+    <button type="button" id="ride-logout" data-i18n="set.logout" hidden>Déconnecter les fantômes</button>
+    <details><summary data-i18n="set.legacy">Serveur local ou clé de groupe</summary>
     <label><span data-i18n="set.rideKey">Clé de groupe (cet onglet)</span> <input id="ride-key" type="password" autocomplete="off" size="24"></label>
-    <button type="button" id="ride-connect" data-i18n="set.connect">Connexion</button>
+    <button type="button" id="ride-connect" data-i18n="set.connect">Connexion</button></details>
     <output id="ride-status" aria-live="polite"></output>
     <label><input id="share-auto" type="checkbox"> <span data-i18n="set.shareAuto">Envoyer automatiquement après chaque sortie</span></label>
     <p data-i18n="set.shareHint" class="hint">Les autres personnes sur ce serveur voient votre nom, votre personnage, le parcours et vos positions sur la route. Le partage de fantômes n’envoie jamais la puissance ni la fréquence cardiaque. Ces données servent uniquement au récit Strava et au bilan mensuel. Le serveur ne les conserve pas pour le récit ni pour l’option A du bilan. Avec l’option B, il conserve un résumé de chaque sortie. Si l’URL est vide, rien n’est envoyé.</p>

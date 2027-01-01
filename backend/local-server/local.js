@@ -8,7 +8,8 @@
     // An imported save may still point to the public server. Keep an explicit opt-out.
     const url = settings.shareUrl === '' ? '' : origin;
     const changed = migrate(settings);
-    if (settings.shareUrl === url) return changed;
+    if (settings.shareUrl === url && settings.ghostApi === url) return changed;
+    settings.ghostApi = url;
     settings.shareUrl = url;
     return true;
   };
