@@ -112,3 +112,18 @@ test('Bainer popup is bound to API origin and window, with tab-only logout', asy
   assert.equal(await client().upload(api,run),null);
   assert.deepEqual(requests,[api+'/health',api+'/logout']);
 });
+
+test('move the former ghost default once and preserve upload choice, opt-outs and custom servers', () => {
+  const old = 'https://velo514.bainer.ca/index.php';
+  const next = 'https://ghosts.velo514.bainer.ca/index.php';
+  assert.equal(cfg.DEFAULT_URL,next);
+  for (const shareAuto of [false,true]) {
+    const save = {shareUrl:old,ghostApi:old,shareAuto};
+    assert.equal(cfg.migrate(save),true);
+    assert.deepEqual(save,{shareUrl:next,ghostApi:next,shareAuto});
+    assert.equal(cfg.migrate(save),false);
+  }
+  for (const url of ['', 'https://other.example/index.php']) {
+    assert.equal(cfg.migrate({shareUrl:url,ghostApi:url,shareAuto:false,reportMode:'local'}),false);
+  }
+});
