@@ -70,6 +70,7 @@
     "set.expired": "Session expirée. Reconnectez-vous.",
     "set.rideKey": "Clé de groupe (cet onglet)",
     "set.connect": "Connexion",
+    "set.ghostSession": "Connexion réussie · session de 4 h dans cet onglet",
     "set.connected": "Connexion réussie",
     "set.failed": "Vérifiez l’URL, la clé et le serveur",
     "race.point": "En ligne · {km} · {up} de dénivelé",

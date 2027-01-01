@@ -71,6 +71,7 @@
     "set.expired": "Session expired. Sign in again.",
     "set.rideKey": "Group key (this tab)",
     "set.connect": "Connect",
+    "set.ghostSession": "Signed in · 4-hour session in this tab",
     "set.connected": "Connected",
     "set.failed": "Check URL, key and server",
     "race.point": "Point-to-point · {km} · {up} climbing",

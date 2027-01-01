@@ -133,7 +133,14 @@ function boot() {
   $('#player-name').addEventListener('input', nameNote); nameNote();
   const rideURL = $('#share-url'), rideStatus = $('#ride-status');
   const login = $('#ride-login'), legacy = $('#ride-connect'), logout = $('#ride-logout');
+  function showGhostMethods() {
+    const base = RQ.shareCore.baseUrl(rideURL.value);
+    login.hidden = !base?.startsWith('https:');
+    legacy.closest('details').hidden = !base || (base === RQ.shareCfg.DEFAULT_URL && !login.hidden);
+  }
+  rideURL.addEventListener('input', showGhostMethods);
   function rideState(message, connected = false) {
+    showGhostMethods();
     rideStatus.textContent = message;
     logout.hidden = !connected;
     login.disabled = legacy.disabled = rideURL.disabled = connected;
@@ -147,7 +154,8 @@ function boot() {
     try {
       const ok = await (useLogin ? RQ.shareCore.signIn(settings.shareUrl)
         : RQ.shareCore.connect(settings.shareUrl, key || 'public'));
-      rideState(t(ok ? 'set.connected' : useLogin ? 'set.loginFailed' : 'set.failed'), ok);
+      const success = useLogin ? 'set.ghostSession' : 'set.connected';
+      rideState(t(ok ? success : useLogin ? 'set.loginFailed' : 'set.failed'), ok);
     } catch { rideState(t('set.loginFailed')); }
   }
   login.onclick = () => connectGhosts(true);

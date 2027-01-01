@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: KingBain/velo-ghost-backend
-          ref: f67397256ce825b24cbe38d67e3950670130a5b9
+          ref: fb965bbb4eb0ccbcbd596376f36c0319bc734231
           path: ghost-service
           persist-credentials: false
       - uses: actions/setup-node@v4
