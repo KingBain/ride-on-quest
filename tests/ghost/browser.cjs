@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
     const page = await browser.newPage({viewport:{width:844,height:390},ignoreHTTPSErrors:true});
     const errors = [];
     page.on('pageerror', e => { errors.push(e.message); console.error(e); });
-    await page.goto(process.env.RQ_TEST_ORIGIN);
+    await page.goto(process.env.RQ_TEST_ORIGIN+'/?world=montreal');
     await page.fill('#pin','4567');
     await page.waitForSelector('.mt-race');
     await page.click('#b-settings');

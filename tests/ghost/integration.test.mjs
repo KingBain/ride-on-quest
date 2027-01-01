@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import share from '../../../ride-on-quest/play/renderer/platform/sharecore.js';
-import cfg from '../../../ride-on-quest/play/renderer/game/sharecfg.js';
-import ghost from '../../../ride-on-quest/play/renderer/game/ghost.js';
-import race from '../../../ride-on-quest/play/renderer/game/race.js';
-import RN from '../../../ride-on-quest/play/renderer/game/roadnet.js';
-import {createIsland} from '../../../ride-on-quest/play/montreal/island.mjs';
+import share from '../../ride-on-quest/play/renderer/platform/sharecore.js';
+import cfg from '../../ride-on-quest/play/renderer/game/sharecfg.js';
+import ghost from '../../ride-on-quest/play/renderer/game/ghost.js';
+import race from '../../ride-on-quest/play/renderer/game/race.js';
+import RN from '../../ride-on-quest/play/renderer/game/roadnet.js';
+import {createIsland} from '../../ride-on-quest/play/montreal/island.mjs';
 
 const {net,map} = createIsland(RN);
 const course = map.courses.find(c => c.id === 'canal');
