@@ -77,10 +77,13 @@
     if (query.has('error') || !query.get('code')) return message('Connexion annulée ou refusée','Sign-in cancelled or denied');
     phase = ['Échange impossible (réseau ou CORS)','Exchange unavailable (network or CORS)'];
     message('Vérification…','Checking…');
+    const sent = Date.now();
     const response = await request('token',{method:'POST',body:new URLSearchParams({
       grant_type:'authorization_code',code:query.get('code'),client_id:flow.client_id,
       code_verifier:flow.verifier,redirect_uri:callback
     })});
+    const received = Date.now();
+    const serverDate = Date.parse(response.headers.get('Date'));
     report(['Réponse CORS','CORS response'],yes);
     phase = ['Réponse de jeton invalide','Invalid token response'];
     const tokens = await response.json();
@@ -110,29 +113,63 @@
     phase = ['Vérification impossible','Unable to check claims'];
     const access = await verified(tokens.access_token), id = await verified(tokens.id_token);
     const now = Math.floor(Date.now()/1000);
+    const unavailable = ['Indisponible','Unavailable'];
+    const missing = ['Absent','Missing'];
+    const same = text => [text,text];
+    const seconds = n => (n > 0 ? '+' : '') + n + ' s';
+    const present = value => typeof value === 'string' && value.length > 0;
     const audiences = t => Array.isArray(t.aud) ? t.aud : [t.aud];
-    const validTime = t => Number.isFinite(t.exp) && t.exp>now && Number.isFinite(t.iat) && t.iat<=now+60 &&
-      (t.nbf===undefined || (Number.isFinite(t.nbf) && t.nbf<=now));
-    const validId = id && id.iss===issuer && validTime(id) && id.nonce===flow.nonce &&
-      typeof id.sub==='string' && id.sub && audiences(id).includes(flow.client_id) &&
-      (id.azp===flow.client_id || (audiences(id).length===1 && id.azp===undefined));
-    report(['Jeton ID et nonce','ID token and nonce'],validId?yes:no);
-    report(['Signature RS256 (accès)','Access signature RS256'],access?yes:no);
-    if (!access) return message('Jeton opaque ou signature non vérifiée','Opaque token or unverified signature');
-    const aud = audiences(access);
-    const scopes = access.scope ?? access.scopes;
-    const hasScope = Array.isArray(scopes) ? scopes.includes('openid') : typeof scopes==='string' && scopes.split(' ').includes('openid');
-    report(['Émetteur attendu','Expected issuer'],access.iss===issuer?yes:no);
-    report(['Dates valides','Valid timestamps'],validTime(access)?yes:no);
-    if (Number.isFinite(access.exp) && Number.isFinite(access.iat)) {
-      const ttl = Math.round((access.exp-access.iat)/60)+' min';
-      report(['Durée de vie','Token lifetime'],[ttl,ttl]);
+    // Date may be hidden by CORS. Signed iat estimates issuance time, not an exact clock reading.
+    const fromHeader = Number.isFinite(serverDate);
+    const reference = fromHeader ? serverDate : (access?.iat ?? id?.iat) * 1000;
+    const offset = Math.round((reference - (sent + received)/2)/1000);
+    report(['Serveur − navigateur (estimé)','Server − browser (estimate)'],
+      Number.isFinite(offset) ? same(seconds(offset) + (fromHeader ? ' (HTTP Date)' : ' (iat)')) : unavailable);
+
+    function inspect(t, isId) {
+      const row = (fr,english,value) => report(
+        [(isId?'ID':'Accès')+' · '+fr,(isId?'ID':'Access')+' · '+english],value);
+      row('Signature RS256','RS256 signature',t ? yes : missingToken(isId) ? missing : no);
+      if (!t) return;
+      row('Émetteur attendu','Expected issuer',t.iss === issuer ? yes : no);
+      // Match the original diagnostic thresholds. Show signed seconds relative to the browser.
+      for (const [claim,fr,english,ok] of [
+        ['iat','Émission','Issued at',t.iat <= now+60],
+        ['nbf','Début','Not before',t.nbf <= now],
+        ['exp','Expiration','Expiry',t.exp > now]
+      ]) {
+        const value = t[claim];
+        const result = value === undefined ? (claim==='nbf' ? ['Facultatif, absent','Optional, absent'] : missing)
+          : !Number.isFinite(value) ? ['Invalide','Invalid']
+          : (ok ? yes : no).map(label => label+' ('+seconds(Math.round(value-now))+')');
+        row(fr+' ('+claim+')',english+' ('+claim+')',result);
+      }
+      if (Number.isFinite(t.exp) && Number.isFinite(t.iat)) {
+        row('Durée','Lifetime',same(Math.round((t.exp-t.iat)/60)+' min'));
+      }
+      const aud = audiences(t);
+      const client = aud.includes(flow.client_id);
+      const ghost = aud.some(a=>['https://ghosts.velo514.bainer.ca','https://ghosts.velo514.bainer.ca/index.php'].includes(a));
+      const classes = [];
+      if (client) classes.push(['Client','Client']);
+      if (ghost) classes.push(['URL fantômes','Ghost URL']);
+      if (new Set(aud.filter(present)).size > classes.length) classes.push(['Autre','Other']);
+      row('Audience','Audience',classes.length ? [0,1].map(i=>classes.map(c=>c[i]).join(' + ')) : missing);
+      if (isId) {
+        row('Nonce identique','Nonce matches',!present(t.nonce) ? missing : t.nonce===flow.nonce ? yes : no);
+        row('Partie autorisée','Authorized party',t.azp===undefined && aud.length===1 ?
+          ['Facultatif, absent','Optional, absent'] : t.azp===flow.client_id ? yes : no);
+      } else {
+        const scopes = t.scope ?? t.scopes;
+        const list = typeof scopes==='string' ? scopes.split(' ') : scopes;
+        row('Portée openid','openid scope',Array.isArray(list) && list.includes('openid') ? yes : no);
+      }
     }
-    report(['Même sujet que le jeton ID','Subject matches ID token'],validId && access.sub===id.sub?yes:no);
-    report(['Portée openid','openid scope'],hasScope?yes:no);
-    report(['Audience du client','Client audience'],aud.includes(flow.client_id)?yes:no);
-    const ghost = aud.some(a=>['https://ghosts.velo514.bainer.ca','https://ghosts.velo514.bainer.ca/index.php'].includes(a));
-    report(['Audience URL des fantômes','Ghost URL audience'],ghost?yes:no);
+    function missingToken(isId) { return !(isId ? tokens.id_token : tokens.access_token); }
+    inspect(access,false);
+    inspect(id,true);
+    report(['Même sujet (sub)','Subjects match (sub)'],
+      !present(id?.sub) || !present(access?.sub) ? unavailable : id.sub===access.sub ? yes : no);
     message('Diagnostic terminé · accès API non testé','Diagnostic complete · API access untested');
   } catch { message(...phase); }
 })();
