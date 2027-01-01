@@ -59,6 +59,8 @@
     "set.name": "Name (shown above your ghost)",
     "set.share": "Ghost sharing",
     "set.shareUrl": "Ghost API URL (HTTPS or local development)",
+    "set.syncDisconnect": "Disconnect FitnessSyncer",
+    "set.syncCheck": "Check permissions in FitnessSyncer",
     "set.login": "Sign in with Bainer Auth",
     "set.logout": "Disconnect ghosts",
     "set.legacy": "Local server or group key",

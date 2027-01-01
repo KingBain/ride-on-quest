@@ -58,6 +58,8 @@
     "set.name": "Nom affiché au-dessus de votre fantôme",
     "set.share": "Partage de fantômes",
     "set.shareUrl": "URL de l’API fantômes (HTTPS ou développement local)",
+    "set.syncDisconnect": "Déconnecter FitnessSyncer",
+    "set.syncCheck": "Vérifiez les autorisations dans FitnessSyncer",
     "set.login": "Se connecter avec Bainer Auth",
     "set.logout": "Déconnecter les fantômes",
     "set.legacy": "Serveur local ou clé de groupe",

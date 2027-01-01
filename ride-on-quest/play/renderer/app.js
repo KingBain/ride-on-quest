@@ -303,7 +303,18 @@ function boot() {
     const n = RQ.platform.ridesDelete ? await RQ.platform.ridesDelete({ url, owner: reportOwner() }) : null;
     note.textContent = n == null ? t('report.forgetFailed') : t('report.forgot', { n });
   };
+  const syncDisconnect = $('#sync-disconnect');
+  syncDisconnect.onclick = async () => {
+    try {
+      await RQ.fitnessSyncer.disconnect();
+      syncDisconnect.hidden = true;
+    } catch {
+      syncDisconnect.textContent = t('set.syncCheck');
+    }
+  };
   $('#b-settings').onclick = () => {
+    syncDisconnect.hidden = !RQ.fitnessSyncer?.status();
+    syncDisconnect.textContent = t('set.syncDisconnect');
     const portrait = RQ.riderPortrait(city && settings.cyclist);
     $('#profile-rider').replaceChildren(...(portrait ? [portrait, portrait.getAttribute("aria-label")] : []));
     $('#settings').hidden = false;
