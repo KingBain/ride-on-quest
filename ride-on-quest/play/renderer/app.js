@@ -133,13 +133,28 @@ function boot() {
   $('#player-name').addEventListener('input', nameNote); nameNote();
   const rideURL = $('#share-url'), rideStatus = $('#ride-status');
   const login = $('#ride-login'), legacy = $('#ride-connect'), logout = $('#ride-logout');
+  // Reuse the same action and state when the Montréal title is rebuilt.
+  const ghostAction = el('button', 'mt-ghost-login');
+  ghostAction.type = 'button';
+  ghostAction.setAttribute('aria-live', 'polite');
+  let ghostsConnected = false;
+  ghostAction.onclick = () => {
+    if (ghostsConnected) $('#b-settings').click();
+    else connectGhosts(true);
+  };
   function showGhostMethods() {
     const base = RQ.shareCore.baseUrl(rideURL.value);
-    login.hidden = !base?.startsWith('https:');
-    legacy.closest('details').hidden = !base || (base === RQ.shareCfg.DEFAULT_URL && !login.hidden);
+    const secure = base?.startsWith('https:');
+    ghostAction.hidden = !secure && !ghostsConnected;
+    login.hidden = ghostsConnected || !secure;
+    legacy.closest('details').hidden = ghostsConnected || !base || (secure && base === RQ.shareCfg.DEFAULT_URL);
   }
   rideURL.addEventListener('input', showGhostMethods);
-  function rideState(message, connected = false) {
+  function rideState(message, connected = false, retry = false) {
+    ghostsConnected = connected;
+    ghostAction.disabled = false;
+    ghostAction.classList.toggle('connected', connected);
+    ghostAction.textContent = t(connected ? 'set.ghostConnected' : retry ? 'set.ghostRetry' : 'set.login');
     showGhostMethods();
     rideStatus.textContent = message;
     logout.hidden = !connected;
@@ -150,13 +165,14 @@ function boot() {
     const key = $('#ride-key').value.trim();
     $('#ride-key').value = '';
     login.disabled = legacy.disabled = rideURL.disabled = true;
-    rideStatus.textContent = t('set.signingIn');
+    ghostAction.disabled = true;
+    ghostAction.textContent = rideStatus.textContent = t('set.signingIn');
     try {
       const ok = await (useLogin ? RQ.shareCore.signIn(settings.shareUrl)
         : RQ.shareCore.connect(settings.shareUrl, key || 'public'));
       const success = useLogin ? 'set.ghostSession' : 'set.connected';
-      rideState(t(ok ? success : useLogin ? 'set.loginFailed' : 'set.failed'), ok);
-    } catch { rideState(t('set.loginFailed')); }
+      rideState(t(ok ? success : useLogin ? 'set.loginFailed' : 'set.failed'), ok, useLogin && !ok);
+    } catch { rideState(t('set.loginFailed'), false, useLogin); }
   }
   login.onclick = () => connectGhosts(true);
   legacy.onclick = () => connectGhosts(false);
@@ -924,7 +940,7 @@ function boot() {
     RQ.montrealMenu({
       trial: city.tour && courseOf('mountain') ? pickTrialHero : null,
       history: loadJSON(FTP_KEY, []),
-      host, page, settings, minutes: minutesRow, badges: showBadges, race: city.tour ? showRace : null,
+      ghostAction, host, page, settings, minutes: minutesRow, badges: showBadges, race: city.tour ? showRace : null,
       save: () => saveJSON(SETTINGS_KEY, settings),
       back: options.onBack,
       start: options.onPick || ((id, side) => askTrainer(() => startRide(id, side)))

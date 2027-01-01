@@ -35,6 +35,15 @@ html.mtl-loading #boot-loading { text-shadow: 2px 2px 2px black; }
   background:#ffd15a; vertical-align:middle; margin:0 .45em; box-shadow:0 2px #321542 }
 .mtl h2 { margin:0; text-shadow:0 3px #331948,2px 0 #331948,-2px 0 #331948; color:#fff3b0 }
 .mt-city { text-shadow:2px 3px #291446,-2px 0 #291446; color:#fff6be; font-size:clamp(22px,min(7cqw,6cqh),58px); letter-spacing:.28em; padding-left:.28em }
+#settings :is(#ride-login,#ride-logout,#sync-disconnect,details)[hidden] { display:none }
+#screen .mtl button.mt-ghost-login { background:#123951; color:#c6fff4; border-color:#67e4d3 }
+#screen .mtl button.mt-ghost-login.connected { background:#164537; border-color:#9de698 }
+#screen .mtl button.mt-ghost-login:disabled { cursor:wait; opacity:.8 }
+.mt-title .mt-actions { max-width:100% }
+@container (max-height: 420px) and (min-width: 600px) {
+  .mt-title .mt-actions { grid-template-columns:repeat(2,minmax(0,1fr)); width:min(94%,740px); font-size:1em }
+  .mt-title .mt-actions .gold { grid-column:1/-1 }
+}
 .mt-actions { margin:auto 0 3cqh; display:grid; gap:1.6cqh; font-size:1.15em }
 #screen .mt-riders, #screen .mt-routes { background-image:linear-gradient(#100e38a0,#1f12476b),url(skyline.webp) }
 .mt-riders h2 { margin-top:auto; font-size:1.65em }
